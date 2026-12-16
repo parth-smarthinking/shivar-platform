@@ -7,8 +7,9 @@ Read this first when you continue this project in a new session or from another 
 The owner asked for this on 16 December 2026. After every change to the project:
 
 1. Add a line to the change log at the end of this file, and correct any section the change makes out of date.
-2. Commit, then push to the `village-markets-platform` branch. Do not push to `main`.
-3. Never commit `.env`, keys or database files. The repository is public.
+2. Commit on `main`, then push to `main` of https://github.com/parth-smarthinking/shivar-platform (remote `origin`). The owner wants one branch only, so do not push other branches.
+3. The old repository (remote `old-backend`, shivar-market-backend) is no longer updated. Leave it as it is.
+4. Never commit `.env`, keys or database files. The repository is public.
 
 ## What this is
 
@@ -90,6 +91,7 @@ Nothing here has been started.
 
 Newest first.
 
+- 16 Dec 2026: everything now lives on `main` of the new shivar-platform repository. Extra branches removed.
 - 16 Dec 2026: the Android app became standalone: demo data and rules run on the phone. Fonts are now bundled instead of loaded from Google. APK still not built, waiting for approval to install the Android tools.
 - 16 Dec 2026: added the Capacitor Android project with app icon, splash and server address screen. The APK itself is not built yet: the Mac had no JDK or Android SDK.
 - 16 Dec 2026: full system test (API, all roles on screen, negative, monkey, server down). Fixed: server errors on invalid dates, expiry times, unknown feeds and audit cursors; no 500 q limit on buyer requests or lot edits; blank reason accepted for a role grant; occasional failed request after an idle pause. Added `scripts/api-test.mjs`.
