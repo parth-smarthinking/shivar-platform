@@ -91,6 +91,8 @@ Nothing here has been started.
 
 Newest first.
 
+- 28 Dec 2026: closing a buyer request, withdrawing a quote and declining a quote now ask "Are you sure?" first. Closing a request also says how many linked quotes will close with it. Reuse `ask()` in `portal.js` for other confirmations.
+- 28 Dec 2026: GP desk shows "Waiting for another operator" instead of Approve and Reject on applications the signed-in operator submitted. The rule itself is unchanged.
 - 28 Dec 2026: applied the calm sage design from the demo video to the web app: flat charts, Plus Jakarta Sans, shorter lists with "Show all", newest records first. Removed the 3D motion script. API and business rules unchanged.
 - 16 Dec 2026: everything now lives on `main` of the new shivar-platform repository. Extra branches removed.
 - 16 Dec 2026: the Android app became standalone: demo data and rules run on the phone. Fonts are now bundled instead of loaded from Google. APK still not built, waiting for approval to install the Android tools.

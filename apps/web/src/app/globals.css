@@ -671,6 +671,13 @@ input[type="checkbox"] {
   background: var(--errbg);
   box-shadow: none;
 }
+.btn.danger {
+  background: light-dark(#a23b3b, #a84843);
+  color: #fff;
+}
+.btn.danger:hover:not([disabled]) {
+  background: light-dark(#8c3131, #b9544e);
+}
 .btn.sm {
   min-height: 40px;
   padding: 0 14px;
@@ -1852,6 +1859,35 @@ pre {
 .mod .card > .row:last-child,
 .mod form > .row:last-child {
   margin-top: 18px;
+}
+.mod .card:has(.ask) {
+  width: min(440px, 100%);
+}
+.ask {
+  text-align: center;
+}
+.askic {
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--warnbg);
+  color: var(--warn);
+  border: 1px solid var(--warnline);
+  font-size: 28px;
+  font-weight: 700;
+}
+.ask .banner {
+  justify-content: center;
+}
+.ask .row {
+  margin-top: 18px;
+  flex-wrap: wrap;
+}
+.ask .row .btn {
+  flex: 1 1 150px;
 }
 @keyframes fadeIn {
   0% {

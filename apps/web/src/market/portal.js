@@ -183,6 +183,8 @@ function countUp(m){if(RM.matches)return;m.querySelectorAll('[data-count]').forE
  const step=now=>{const k=Math.max(0,Math.min(1,(now-t0)/900));el.textContent=nf(Math.round(to*(1-(1-k)**3)*100)/100);if(k<1)requestAnimationFrame(step)};el.textContent=nf(0);requestAnimationFrame(step)})}
 const show=(h)=>{$('#modc').innerHTML=h;const md=$('#mod');md.hidden=false;md._ret=document.activeElement;setTimeout(()=>{const f=md.querySelector('input,select,textarea,button');f&&f.focus()},30)};
 const hide=()=>{const md=$('#mod');md.hidden=true;md._ret&&md._ret.focus&&md._ret.focus()};
+/* "Are you sure?" popup. The safe answer comes first, so it holds the focus and Enter never confirms by accident */
+const ask=({title,body,note,no,yes,act,v})=>show(`<div class="ask"><span class="askic" aria-hidden="true">!</span><h2 id="mt">${title}</h2><p>${body}</p>${note?`<div class="banner warn">${note}</div>`:''}<div class="row"><button class="btn alt" data-a="close">${no}</button><button class="btn danger" data-a="${act}" data-v="${v}">${yes}</button></div></div>`);
 let tt;const toast=msg=>{$('#live').textContent=msg;let x=$('.toast');if(!x){x=document.createElement('div');x.className='toast';document.body.appendChild(x)}x.textContent=msg;clearTimeout(tt);tt=setTimeout(()=>x.remove(),3600)};
 
 /* ---------- S01 markets ---------- */
@@ -435,6 +437,7 @@ async function sendQuote(lid){const l=S.lots.find(x=>x.id===lid),r=S.reqs.find(x
  await sync();hide();toast(L(`Quote ${id} sent privately. Demand and sold volume do not change.`,`दर ${id} खाजगीरित्या पाठवला. मागणी व विक्री प्रमाण बदलत नाही.`));render()}
 
 /* ---------- S07 offers & comparison ---------- */
+const quoteLine=id=>{const x=S.quotes.find(q=>q.id===id),l=S.lots.find(y=>y.id===x.lot);return `<b>${x.id} · ${pn(l.pr)} · ${l.id}</b><br>${qq(x.kg)} × ${rs(x.rate)}`};
 const openFirst=xs=>newest(xs).sort((a,b)=>(b.st==='open')-(a.st==='open'));
 function cmpMk(c,gp){const ms=mkFor(c).filter(m=>ref(c,m)).sort((a,b)=>ref(c,b)-ref(c,a));const h=ms.includes(home(gp))?home(gp):ms[ms.length-1];return [h,...ms.filter(m=>m!==h).slice(0,1)]}
 function cmpBlock(qt){const l=S.lots.find(x=>x.id===qt.lot),q=qt.kg/100;
@@ -488,6 +491,8 @@ async function confirmSale(qid,btn){const qt=S.quotes.find(x=>x.id===qid),l=S.lo
 
 /* ---------- S08 GP desk ---------- */
 function gpRows(gp){return CROPS.filter(c=>{const b=bal(gp,c,TODAY);return b.d||b.s||S.sales.some(x=>x.gp===gp&&x.pr===c)}).map(c=>{const b=bal(gp,c,TODAY);const ss=S.sales.filter(x=>x.gp===gp&&x.pr===c&&!x.rev);const val=ss.reduce((a,x)=>a+x.kg/100*x.rate,0),q=ss.reduce((a,x)=>a+x.kg/100,0);return{gp,c,...b,real:q?Math.round(val/q*100)/100:null,modal:ref(c,refMk(c,gp)),mm:refMk(c,gp)}})}
+/* an operator never decides an application they submitted; the API refuses it too */
+const canDecide=a=>a.st==='pending'&&a.by!==S.user;
 function V_gp(){const gp=USERS[S.user].gps[0],rows=gpRows(gp),cov=S.cov;
  const sold=rows.reduce((a,r)=>a+r.sold,0),appsP=S.apps.filter(a=>a.st==='pending');
  const real=rows.filter(r=>r.real&&r.modal),late=MKS.filter(m=>fresh(m)!=='fresh');
@@ -501,7 +506,7 @@ function V_gp(){const gp=USERS[S.user].gps[0],rows=gpRows(gp),cov=S.cov;
  <section class="card" style="margin-bottom:26px"><h2>${L('Open quantities by crop','पिकानुसार उघडे प्रमाण')}</h2><div class="scroll"><table class="stack" style="margin-top:12px"><thead><tr><th>${t('Crop')}</th><th class="r">${t('Supply')} ${t('q')}</th><th class="r">${t('Demand')} ${t('q')}</th><th class="r">${t('Gap')}</th><th class="r">${t('Sold')} ${t('q')}</th><th class="r">${t('Modal price')}</th></tr></thead><tbody>${few(rows,'gpr',6).map(r=>`<tr><td>${pn(r.c)}</td><td class="r">${nf(r.s)}</td><td class="r">${nf(r.d)}</td><td class="r">${r.g>0?'+':''}${nf(r.g)}</td><td class="r">${nf(r.sold)}</td><td class="r">${rs(r.modal)} <span class="small muted">${r.mm}</span></td></tr>`).join('')}</tbody></table></div>
  ${moreBtn('gpr',rows.length,6,['crops','पिके'])}<p class="small muted">${t('Feed health')}: <span class="pill fresh">${nf(MKS.length-late.length)} ${t('fresh')}</span>${late.map(m=>` <span class="pill ${fresh(m)}">${mkShort(m)} · ${t(fresh(m))}</span>`).join('')}</p></section>
  <div class="grid g2">
- <section class="card"><h2>${t('Buyer applications')}</h2><div class="q" style="margin-top:12px">${few([...S.apps].sort((a,b)=>(b.st==='pending')-(a.st==='pending')),'ap',4).map(a=>`<div class="qi"><span><b>${esc(a.name)}</b> · ${a.id}<br><span class="small muted">${esc(a.proof)} · ${L('submitted by','सादर करणारे')} ${a.by}</span></span><span class="row"><span class="pill ${a.st}">${t(a.st)}</span>${a.st==='pending'?`<button class="btn sm" data-a="app" data-v="${a.id}|verified">${t('Approve')}</button><button class="btn sm bad" data-a="app" data-v="${a.id}|rejected">${t('Reject')}</button>`:''}</span></div>`).join('')}</div>${moreBtn('ap',S.apps.length,4,['applications','अर्ज'])}<p class="small muted">${L('A second operator reviews applications submitted by the first.','पहिल्या ऑपरेटरने सादर केलेले अर्ज दुसरा तपासतो.')}</p></section>
+ <section class="card"><h2>${t('Buyer applications')}</h2><div class="q" style="margin-top:12px">${few([...S.apps].sort((a,b)=>canDecide(b)-canDecide(a)||(b.st==='pending')-(a.st==='pending')),'ap',4).map(a=>`<div class="qi"><span><b>${esc(a.name)}</b> · ${a.id}<br><span class="small muted">${esc(a.proof)} · ${L('submitted by','सादर करणारे')} ${a.by}</span></span><span class="row"><span class="pill ${a.st}">${t(a.st)}</span>${a.st==='pending'&&!canDecide(a)?`<span class="small muted">${L('You submitted this. Waiting for another operator.','हा अर्ज तुम्ही सादर केला. दुसऱ्या ऑपरेटरची प्रतीक्षा.')}</span>`:canDecide(a)?`<button class="btn sm" data-a="app" data-v="${a.id}|verified">${t('Approve')}</button><button class="btn sm bad" data-a="app" data-v="${a.id}|rejected">${t('Reject')}</button>`:''}</span></div>`).join('')}</div>${moreBtn('ap',S.apps.length,4,['applications','अर्ज'])}<p class="small muted">${L('A second operator reviews applications submitted by the first.','पहिल्या ऑपरेटरने सादर केलेले अर्ज दुसरा तपासतो.')}</p></section>
  <section class="card"><h2>${t('Flagged lots')}</h2><div class="q" style="margin-top:12px">${S.flags.map(f=>{const l=S.lots.find(x=>x.id===f.lot);return `<div class="qi"><span><b>${f.lot}</b> · ${pn(l.pr)} ${qq(l.open)}<br><span class="small muted">${esc(f.why)}</span></span><span class="row"><span class="pill ${l.hid?'hidden':'open'}">${l.hid?t('hidden'):t('open')}</span><button class="btn sm ${l.hid?'alt':'bad'}" data-a="flag" data-v="${f.id}">${l.hid?t('Restore'):t('Hide')}</button></span></div>`}).join('')}</div><p class="small muted">${L('Hiding removes the lot from public totals at once.','लपवल्यावर लॉट लगेच सार्वजनिक बेरजेतून निघतो.')}</p></section>
  <section class="card"><h2>${t('Assist a farmer')}</h2><p class="muted small">${L('Start a farmer-approved session. The farmer stays the owner; you are recorded as the actor.','शेतकऱ्याच्या परवानगीने सत्र सुरू करा. मालक शेतकरीच राहतो; तुमची नोंद कर्ता म्हणून.')}</p>
   <label class="f" for="asF">${t('Farmer')}<select class="inp" id="asF"><option value="F01">${esc(un('F01'))} · ${USERS.F01.ph}</option></select></label>
@@ -582,11 +587,19 @@ const A={
  wdOk:async v=>{const l=S.lots.find(x=>x.id===v);await patch('/listings/'+v,{action:'withdraw',reason:$('#wd_r').value||'—'},{ver:l.ver});await sync();hide();toast(L('Lot withdrawn. Linked quotes were closed and both parties alerted.','लॉट मागे घेतला. संबंधित दर बंद व दोघांना सूचना.'));render(false)},
  cmpLot:v=>{const q=S.quotes.find(x=>x.lot===v&&x.st==='open');S.cmp=q&&q.id},
  newReq:()=>{reqKey=newKey();const u=USERS[S.user];show(`<h2 id="mt">${L('New request','नवीन मागणी')}</h2><form id="rF" class="fgrid" novalidate><label class="f" for="r_g">${t('Village')}<select class="inp" id="r_g">${u.gps.map(g=>`<option value="${g}">${t(GPS[g])}</option>`).join('')}</select></label><label class="f" for="r_p">${t('Crop')}<select class="inp" id="r_p">${CROPS.map(k=>`<option value="${k}">${pn(k)} · A</option>`).join('')}</select></label><label class="f" for="r_q">${t('Quantity')} (${t('q')})<input class="inp num" id="r_q" inputmode="decimal" value="10"></label><label class="f" for="r_t">${L('Target rate (optional)','लक्ष्य दर (ऐच्छिक)')}<input class="inp num" id="r_t" inputmode="decimal"></label><div class="err" id="rE"></div><div class="row"><button class="btn dem" type="submit">${L('Post demand','मागणी टाका')}</button><button class="btn alt" type="button" data-a="close">${t('Cancel')}</button></div></form>`)},
- closeReq:async v=>{await patch('/requests/'+v,{action:'close'},{ver:S.reqs.find(x=>x.id===v).ver});await sync();render(false)},
+ closeReq:v=>{const r=S.reqs.find(x=>x.id===v),n=S.quotes.filter(x=>x.req===v&&x.st==='open'&&x.exp>NOW).length;
+  ask({title:L('Close this request?','ही मागणी बंद करायची?'),body:`<b>${r.id} · ${pn(r.pr)} · ${qq(r.open)}</b><br>${t(GPS[r.gp])} · ${dl(r.day)}`,
+   note:L('You cannot reopen it later.','ती नंतर पुन्हा उघडता येणार नाही.')+(n?' '+L(`${n} open quote${n===1?'':'s'} linked to it will also close.`,`तिच्याशी जोडलेले ${dig(n)} उघडे दरही बंद होतील.`):''),
+   no:L('No, keep it open','नाही, उघडी ठेवा'),yes:L('Yes, close it','हो, बंद करा'),act:'closeReqOk',v})},
+ closeReqOk:async v=>{await patch('/requests/'+v,{action:'close'},{ver:S.reqs.find(x=>x.id===v).ver});await sync();hide();toast(L(`Request ${v} closed.`,`मागणी ${v} बंद केली.`));render(false)},
  quote:v=>quoteForm(v),
- wdQuote:async v=>{await patch('/offers/'+v,{action:'withdraw'});await sync();render(false)},
+ wdQuote:v=>ask({title:L('Withdraw this quote?','हा दर मागे घ्यायचा?'),body:quoteLine(v),note:L('The farmer can no longer accept it.','शेतकरी तो पुढे स्वीकारू शकणार नाही.'),
+  no:L('No, keep it','नाही, राहू द्या'),yes:L('Yes, withdraw','हो, मागे घ्या'),act:'wdQuoteOk',v}),
+ wdQuoteOk:async v=>{await patch('/offers/'+v,{action:'withdraw'});await sync();hide();toast(L(`Quote ${v} withdrawn.`,`दर ${v} मागे घेतला.`));render(false)},
  cmpQ:v=>{S.cmp=v;render(false);const c=$('#cmpCard');c&&c.scrollIntoView({behavior:'smooth',block:'start'})},
- decline:async v=>{await patch('/offers/'+v,{action:'decline'});await sync();toast(L('Quote declined. The lot stays open.','दर नाकारला. लॉट उघडाच राहतो.'));render(false)},
+ decline:v=>ask({title:L('Decline this quote?','हा दर नाकारायचा?'),body:esc(un(S.quotes.find(x=>x.id===v).by))+'<br>'+quoteLine(v),note:L('You cannot accept it later. Your lot stays open for other buyers.','नंतर तो स्वीकारता येणार नाही. तुमचा लॉट इतर खरेदीदारांसाठी उघडा राहील.'),
+  no:L('No, keep it','नाही, राहू द्या'),yes:L('Yes, decline','हो, नाकारा'),act:'declineOk',v}),
+ declineOk:async v=>{await patch('/offers/'+v,{action:'decline'});await sync();hide();toast(L('Quote declined. The lot stays open.','दर नाकारला. लॉट उघडाच राहतो.'));render(false)},
  demoCosts:v=>{const q=S.quotes.find(x=>x.id===v),l=S.lots.find(x=>x.id===q.lot);for(const m of cmpMk(l.pr,l.gp))S.costs[m]=String(m===home(l.gp)?600:COST[m]||1900);S.costs[v]='0';render(false)},
  tm:v=>{const a=S.tm||[];S.tm=a.includes(v)?(a.length>1?a.filter(x=>x!==v):a):[...a,v];render(false)},
  sale:v=>saleForm(v),
