@@ -1,6 +1,5 @@
 /* Static page frame of the approved design. The screens are drawn into it by portal.js. */
-export const SHELL = `<div class="bgfx" aria-hidden="true"><i></i><i></i><i></i></div>
-<a class="skip" href="#main">Skip to content</a>
+export const SHELL = `<a class="skip" href="#main">Skip to content</a>
 <div class="app">
  <header class="top">
   <div class="topin" id="top"></div>

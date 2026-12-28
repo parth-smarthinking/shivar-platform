@@ -1,6 +1,5 @@
 'use client';
 import { useEffect } from 'react';
-import { startMotion } from './motion';
 import { startPortal } from './portal';
 import { SHELL } from './shell';
 
@@ -21,7 +20,6 @@ export function Portal() {
       }
     }).observe(document, { childList: true, subtree: true });
     startPortal();
-    startMotion();
   }, []);
   return <div style={{ display: 'contents' }} dangerouslySetInnerHTML={{ __html: SHELL }} />;
 }

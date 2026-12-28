@@ -3,7 +3,7 @@
 import { api, setCsrf, newKey, ERR, FALLBACK } from './api';
 
 export function startPortal(){
-const NOW='2026-12-15T10:00',TODAY='2026-12-15',KEY='shivar-portal-v1',TKEY='shivar-theme';
+const NOW='2026-12-15T10:00',TODAY='2026-12-15',KEY='shivar-portal-v2',TKEY='shivar-theme';
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
@@ -59,10 +59,10 @@ const HOME={},MAIN_CROP={};
 const home=(gp=S.gp)=>HOME[gp]||'BAR';
 const homeFirst=(ms,gp)=>[...ms].sort((a,b)=>(b===home(gp))-(a===home(gp)));
 function setCatalogue(k){for(const v of k.villages){GPS[v.code]=v.en;HOME[v.code]=v.home;MAIN_CROP[v.code]=v.main;T[v.en]=v.mr}
- k.markets.forEach((m,i)=>{MK[m.code]=m.en;T[m.en]=m.mr;MCOL[m.code]??=`hsl(${Math.round(i*137.5)%360} 58% 46%)`});
+ k.markets.forEach((m,i)=>{MK[m.code]=m.en;T[m.en]=m.mr;MCOL[m.code]??=`hsl(${Math.round(i*137.5)%360} 30% 48%)`});
  for(const c of k.crops){PR[c.code]??={en:c.en,c:c.color,k:(c.en+':'+c.variety).toUpperCase().replace(/[^A-Z:]+/g,'_')};T[c.en]=c.mr}
  CROPS.splice(0,CROPS.length,...k.crops.map(c=>c.code));MKS.splice(0,MKS.length,...k.markets.map(m=>m.code))}
-const MCOL={BAR:'var(--m1)',PUN:'var(--m2)',LSL:'#7B5BD6',SAT:'#0F8A8A',SOL:'#C27C0E',AHM:'#3A7BD5',VSH:'#2E9E44'};
+const MCOL={BAR:'var(--m1)',PUN:'var(--m2)',LSL:'#8B7BAE',SAT:'#4F8E8C',SOL:'#B08A4E',AHM:'#6C8FB8',VSH:'#7C9A6A'};
 const COST={BAR:600,PUN:1680,LSL:2900,SAT:1500,SOL:2100,AHM:1900,VSH:3400};
 const mkShort=m=>t(MK[m]).replace(' APMC','').replace(' बाजार समिती','');
 const pn=c=>t(PR[c].en);
@@ -88,7 +88,7 @@ const ref=(c,m,d=TODAY)=>{const p=price(c,m,'A',d);return p&&p.mod||null};
 const mkFor=c=>MKS.filter(m=>BASE[c]&&BASE[c][m]);
 const refMk=(c,gp)=>homeFirst(mkFor(c),gp)[0];
 /* ---------- what this device remembers; everything else is server data ---------- */
-const defaults=()=>({lang:'mr',gp:'PIM',crop:'ON',grade:'A',date:TODAY,range:7,tbl:0,bday:TODAY,bcrop:'ON',offline:false,lotf:'all',drafts:[],nextD:1,costs:{},tm:['BAR','PUN','LSL','SAT','SOL','AHM','VSH'],consent:{notice:true,assist:true},ret:null,just:0,prev:{},cmp:null,lastPub:null,lastSale:null});
+const defaults=()=>({lang:'mr',gp:'PIM',crop:'ON',grade:'A',date:TODAY,range:7,tbl:0,bday:TODAY,bcrop:'ON',offline:false,lotf:'all',drafts:[],nextD:1,costs:{},tm:[],consent:{notice:true,assist:true},ret:null,just:0,prev:{},cmp:null,lastPub:null,lastSale:null});
 const LISTS=['lots','reqs','quotes','sales','apps','flags','batches','quar','grants','audit'];
 const blank=()=>Object.assign({user:null,role:'visitor',assist:null,bal:{},act:{},feeds:{},cov:{n:null,d:null},buyers:0},Object.fromEntries(LISTS.map(k=>[k,[]])));
 const KEEP=Object.keys(defaults());
@@ -115,6 +115,13 @@ async function run(id,fn){if(inFlight.has(id))return;inFlight.add(id);
  finally{inFlight.delete(id)}}
 let pubKey=newKey(),reqKey=newKey(),quoteKey=newKey(),saleKey=newKey();
 
+/* ---------- long lists: show the first few, open the rest on request. Closes again when the screen changes ---------- */
+let opened={};
+const few=(list,k,n)=>opened[k]?list:list.slice(0,n);
+/* L1132 before L1131: a new record is never hidden behind "Show all" */
+const newest=xs=>[...xs].sort((a,b)=>b.id.slice(1)-a.id.slice(1));
+const moreBtn=(k,total,n,[en,mr])=>total>n?`<button class="morebtn" data-a="more" data-v="${k}">${opened[k]?L('Show fewer','कमी दाखवा'):L(`Show all ${total} ${en}`,`सर्व ${dig(total)} ${mr} दाखवा`)}</button>`:'';
+
 /* ---------- business rules ---------- */
 const live=x=>x.st==='open'&&!x.hid&&x.exp>NOW;
 function bal(gp,pr,day){const x=S.bal[gp+'|'+pr+'|'+day]||{s:0,d:0,sold:0};return{s:x.s/100,d:x.d/100,g:(x.d-x.s)/100,sold:x.sold/100}}
@@ -132,7 +139,7 @@ const allowed=r=>ROUTES[r]==='*'||(ROUTES[r].split(' ').includes(S.role)&&(r!=='
 
 /* ---------- shell ---------- */
 function top(r){
- return `<a class="brand" href="#markets"><svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><path d="M7 33C7 17 17 7 34 5c0 17-10 27-27 28z" fill="#F6C45D"/><path d="M6 35L21 20" stroke="#13463E" stroke-width="2.5" stroke-linecap="round"/></svg><b>${L('Village markets','गावचा बाजार')}</b></a>
+ return `<a class="brand" href="#markets"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="var(--btn)"/><path d="M9 23c0-8 5-13 14-14 0 9-5 14-14 14z" fill="#E7F0EA"/><path d="M9 23l7-7" stroke="var(--btn)" stroke-width="2" stroke-linecap="round"/></svg><b>${L('Village markets','गावचा बाजार')}</b></a>
  <nav class="top" aria-label="Main">${nav(r)}</nav>
  <div class="hr"><button class="tb" data-a="lang" aria-label="Language" lang="${S.lang==='mr'?'en':'mr'}">${S.lang==='mr'?'English':'मराठी'}</button><span class="demo" title="${t('Simulated data')}">${L('DEMO','नमुना माहिती')}</span></div>`;}
 function util(){
@@ -158,43 +165,39 @@ function render(focus){
  $('#top').innerHTML=top(r);$('#util').innerHTML=util();
  if(lastLang!==S.lang){$('#tick').innerHTML=tick();lastLang=S.lang}
  $('#bnav').innerHTML=bnav(r);
- const m=$('#main');
+ const m=$('#main'),moved=r!==curR;
+ if(moved)opened={};
+ m.className=moved?'anim':'';
  const body=(S.offline?`<div class="banner warn" role="status">⚡ ${t('Offline, showing saved data')} · ${L('Private offers and sales need a connection. New listings wait as pending drafts.','खाजगी ऑफर व विक्रीसाठी इंटरनेट लागते. नवीन नोंदी प्रलंबित मसुदा म्हणून थांबतील.')}</div>`:'')+
   (S.assist&&S.role==='gp'?`<div class="banner info">🤝 ${L('Assisting','मदत करत आहे')} <b>${esc(un(S.assist.f))}</b> · ${L('actor','कर्ता')}: ${esc(un(S.user))} <button class="btn sm alt" data-a="endAssist">${L('End assistance','मदत संपवा')}</button></div>`:'')+
   (allowed(r)?V[r]():V_denied(r));
- m.className='';m.innerHTML=`<div class="enter">${body}</div>`;
- if(r!==curR){curR=r;if(focus!==false)window.scrollTo(0,0);reveal(m)}
+ m.innerHTML=`<div class="enter">${body}</div>`;
+ if(moved){curR=r;if(focus!==false)window.scrollTo(0,0);reveal(m);countUp(m)}
  after(r);save();}
 const RM=matchMedia('(prefers-reduced-motion: reduce)');let revIO;
 function reveal(m){if(RM.matches||!('IntersectionObserver' in window))return;document.documentElement.classList.add('rv-on');if(revIO)revIO.disconnect();
  revIO=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');revIO.unobserve(e.target)}}),{rootMargin:'0px 0px -6% 0px'});
  m.querySelectorAll('.enter>.hero3d,.enter>.hero,.enter>.fbar,.enter>.grid>*,.enter>section,.enter>.offer,.enter>.empty').forEach((el,i)=>{el.classList.add('rv');el.style.transitionDelay=Math.min(i,6)*70+'ms';revIO.observe(el)})}
+/* totals count up once when a screen opens */
+function countUp(m){if(RM.matches)return;m.querySelectorAll('[data-count]').forEach(el=>{const to=+el.dataset.count;if(!to)return;const t0=performance.now();
+ const step=now=>{const k=Math.max(0,Math.min(1,(now-t0)/900));el.textContent=nf(Math.round(to*(1-(1-k)**3)*100)/100);if(k<1)requestAnimationFrame(step)};el.textContent=nf(0);requestAnimationFrame(step)})}
 const show=(h)=>{$('#modc').innerHTML=h;const md=$('#mod');md.hidden=false;md._ret=document.activeElement;setTimeout(()=>{const f=md.querySelector('input,select,textarea,button');f&&f.focus()},30)};
 const hide=()=>{const md=$('#mod');md.hidden=true;md._ret&&md._ret.focus&&md._ret.focus()};
 let tt;const toast=msg=>{$('#live').textContent=msg;let x=$('.toast');if(!x){x=document.createElement('div');x.className='toast';document.body.appendChild(x)}x.textContent=msg;clearTimeout(tt);tt=setTimeout(()=>x.remove(),3600)};
 
 /* ---------- S01 markets ---------- */
 const fresh=m=>S.feeds[m].st;
-/* ---------- 3D stage helpers ---------- */
-const cube=(h,col,label,cap,dl)=>`<div class="cub" style="--h:${h}px;--c:${col};--dl:${dl||0}s"><i class="sh"></i><i class="sd"></i><i class="fr"></i><i class="tp"></i><em class="num">${label}</em><s>${cap}</s></div>`;
-const stage=(groups,sm,aria)=>`<div class="stage${sm?' sm':''}" role="img" aria-label="${esc(aria)}"><div class="orbit"><div class="world"><div class="floor"></div><div class="bars3d">${groups.join('')}</div></div></div></div>`;
-/* More of the village's day under its balance. On wide screens it adds sections until it is about as tall as the price table beside it. */
-function villageMore(c,rows){
+/* ---------- bar chart helpers ---------- */
+const cube=(h,col,label,cap,dl)=>`<div class="cub" style="--h:${h}px;--c:${col};--dl:${dl||0}s" title="${esc(cap)}"><em class="num">${label}</em><i class="fr"></i><s>${cap}</s></div>`;
+const stage=(groups,sm,aria)=>`<div class="stage${sm?' sm':''}" role="img" aria-label="${esc(aria)}"><div class="bars3d">${groups.join('')}</div></div>`;
+/* More of the village's day under its balance: today's activity and a price check. */
+function villageMore(c){
  const gp=S.gp,a=S.act[gp+'|'+c]||{lots:0,farmers:0,reqs:0,buyers:0,sales:0,ask:null,rate:null},b=bal(gp,c,TODAY),tm_=bal(gp,c,addD(TODAY,1));
- let room=matchMedia('(min-width:1024px)').matches?240+81*rows.length-390-190:1e4;
- /* a section goes in if it fits, give or take a little */
- const fits=n=>{if(n>room+60)return false;room-=n;return true};
  const tile=(k,v,s)=>`<div class="vt"><span>${k}</span><b class="num">${v}</b><small>${s}</small></div>`;
- const days=[...Array(7)].map((_,i)=>addD(TODAY,i-6)),sold=days.map(d=>bal(gp,c,d).sold),mx=Math.max(1,...sold),sum=sold.reduce((x,y)=>x+y,0);
  let h=`<div class="vts">${tile(t('Open lots'),nf(a.lots),L(`from ${a.farmers} farmer${a.farmers===1?'':'s'}`,`${dig(a.farmers)} शेतकऱ्यांकडून`))}${tile(L('Buyer requests','खरेदी मागण्या'),nf(a.reqs),L(`from ${a.buyers} buyer${a.buyers===1?'':'s'}`,`${dig(a.buyers)} खरेदीदारांकडून`))}${tile(L('Sold today','आज विक्री'),nf(b.sold)+' '+t('q'),L('confirmed sales','निश्चित विक्री'))}${tile(L('Tomorrow','उद्या'),nf(tm_.s)+' '+t('q'),L(`listed · ${nf(tm_.d)} q wanted`,`नोंद · मागणी ${nf(tm_.d)} क्विंटल`))}</div>`;
- if(fits(215))h+=`<div class="vh"><h3>${L('Sold in the last 7 days','मागील ७ दिवसांतील विक्री')}</h3><b class="num">${nf(sum)} ${t('q')}</b></div>
- <div class="vd" role="img" aria-label="${days.map((d,i)=>dl(d)+': '+nf(sold[i])+' '+t('q')).join(', ')}">${days.map((d,i)=>`<div><em class="num">${nf(sold[i])}</em><i style="height:${(sold[i]/mx*100).toFixed(1)}%"></i><span>${dl(d)}</span></div>`).join('')}</div>`;
  const ok=mkFor(c).filter(m=>ref(c,m)).sort((x,y)=>ref(c,y)-ref(c,x)),hm=refMk(c,gp),best=ok[0];
- const pr=[[L('Home market','स्थानिक बाजार')+' · '+mkShort(hm),ref(c,hm)],best!==hm&&[L('Best price','सर्वाधिक भाव')+' · '+mkShort(best),ref(c,best)],a.ask&&[L('Average asking price here','गावातील सरासरी अपेक्षित भाव'),a.ask],a.rate&&[L('Average sale price, 7 days','सरासरी विक्री भाव, ७ दिवस'),a.rate]].filter(Boolean);
- if(fits(60+38*pr.length))h+=`<div class="vh"><h3>${L('Price check','भाव तुलना')}</h3><span class="muted small">₹ ${t('per quintal')}</span></div><dl class="vp">${pr.map(([k,v])=>`<div><dt>${k}</dt><dd class="num">${rs(v)}</dd></div>`).join('')}</dl>`;
- const oth=CROPS.filter(k=>k!==c).map(k=>[k,bal(gp,k,TODAY)]).filter(([,x])=>x.d||x.s).sort((x,y)=>y[1].d+y[1].s-x[1].d-x[1].s).slice(0,Math.min(8,Math.floor((room-60)/52)));
- if(oth.length>0&&room>110){const m=Math.max(...oth.flatMap(([,x])=>[x.d,x.s]));
-  h+=`<div class="vh"><h3>${L(`Other crops in ${t(GPS[gp])} today`,`${t(GPS[gp])}: आजची इतर पिके`)}</h3><span class="muted small"><i class="dt" style="background:var(--dem)"></i>${t('Demand')} <i class="dt" style="background:var(--sup)"></i>${t('Supply')}</span></div><div class="vo">${oth.map(([k,x])=>`<button data-a="crop" data-v="${k}"><span><i class="dt" style="background:${PR[k].c}"></i>${pn(k)}</span><span class="vb2"><i style="width:${(x.d/m*100).toFixed(1)}%;background:var(--dem)"></i><i style="width:${(x.s/m*100).toFixed(1)}%;background:var(--sup)"></i></span><span class="num">${nf(x.d)} / ${nf(x.s)} ${t('q')}</span></button>`).join('')}</div>`}
+ const pr=[[L('Home market','स्थानिक बाजार')+' · '+mkShort(hm),ref(c,hm)],best!==hm&&[L('Best price','सर्वाधिक भाव')+' · '+mkShort(best),ref(c,best)],a.rate&&[L('Average sale price, 7 days','सरासरी विक्री भाव, ७ दिवस'),a.rate]].filter(Boolean);
+ h+=`<div class="vh"><h3>${L('Price check','भाव तुलना')}</h3><span class="muted small">₹ ${t('per quintal')}</span></div><dl class="vp">${pr.map(([k,v])=>`<div><dt>${k}</dt><dd class="num">${rs(v)}</dd></div>`).join('')}</dl>`;
  return h}
 function V_markets(){
  const c=S.crop,g=S.grade,d=S.date;
@@ -220,13 +223,14 @@ function V_markets(){
   <span class="r num">${rs(oq.rate)} / ${t('q')}</span><span class="n num">${net==null?`${rs(gross)} ${L('gross · enter costs to estimate','एकूण · अंदाजासाठी खर्च भरा')}`:`${rs(net)} ${L('estimated after costs','खर्चानंतर अंदाजे')}`}</span>
   <span class="muted" style="grid-column:1/-1">${L(`Valid until ${tm(oq.exp)} IST.`,`${tm(oq.exp)} IST पर्यंत वैध.`)} ${oq.terms==='farm'?L('Buyer covers collection.','उचल खरेदीदार करेल.'):''} ${L('No sale recorded.','विक्री नोंदलेली नाही.')}</span></div>
   <a class="btn alt" href="#offers" data-a="cmpLot" data-v="${oq.lot}">${t('Compare proceeds')}</a></section>`}
+ const chartMk=mkFor(c).filter(m=>ref(c,m)).sort((x,y)=>tmk().includes(y)-tmk().includes(x)||ref(c,y)-ref(c,x));
  return `<section class="hero3d"><div><span class="kicker">${t('Market prices')} · ${t(GPS[S.gp])}</span><h1>${esc(head)}</h1><p>${L('Compare like with like: same crop, grade, unit and trading day. Each rate shows its APMC source and freshness.','तुलना समान गोष्टींची: तेच पीक, प्रत, एकक आणि व्यवहार दिवस. प्रत्येक भावासोबत बाजार समितीचा स्रोत आणि ताजेपणा दिसतो.')}</p>
-  <div class="kpis"><a class="kp d" href="#balance"><span>${t('Buyer demand')}</span><b class="num">${nf(b.d)} ${t('q')}</b></a><a class="kp s" href="#balance"><span>${t('Listed supply')}</span><b class="num">${nf(b.s)} ${t('q')}</b></a><a class="kp w" href="#balance"><span>${t('Gap')}</span><b class="num">${b.g>0?'+':''}${nf(b.g)} ${t('q')}</b></a></div></div>
+  <div class="kpis"><a class="kp d" href="#balance"><span>${t('Buyer demand')}</span><b class="num"><span data-count="${b.d}">${nf(b.d)}</span> ${t('q')}</b></a><a class="kp s" href="#balance"><span>${t('Listed supply')}</span><b class="num"><span data-count="${b.s}">${nf(b.s)}</span> ${t('q')}</b></a><a class="kp w" href="#balance"><span>${t('Gap')}</span><b class="num">${b.g>0?'+':''}${nf(b.g)} ${t('q')}</b></a></div></div>
   ${(()=>{const ok=rows.filter(x=>x.cmp&&x.p&&x.p.mod);if(!ok.length)return `<div class="empty"><b>${t('Price unavailable')}</b></div>`;
    const so=[...ok].sort((x,y)=>y.p.mod-x.p.mod);let pick=so.slice(0,4);const hm=so.find(x=>x.m===home());if(hm&&!pick.includes(hm))pick.push(hm);pick=homeFirst(MKS).map(m=>pick.find(x=>x.m===m)).filter(Boolean);
-   const mods=pick.map(x=>x.p.mod),lo=Math.min(...mods)*.8,hi=Math.max(...mods),H=v=>Math.round(40+(v-lo)/((hi-lo)||1)*170),best=so[0].m;
-   const gs=pick.map((x,gi)=>`<div class="grp">${cube(H(x.p.mod),x.m===home()?'var(--dem)':'var(--pri)',`<small>${mkShort(x.m)}</small>${rs(x.p.mod)}`,t('Modal price'),gi*.1).replace('class="cub"',x.m===best?'class="cub top"':'class="cub"').replace('<em class="num">',x.m===best?`<b class="bdg">▲ ${L('Best price','सर्वाधिक भाव')}</b><em class="num">`:'<em class="num">')}</div>`);
-   return `<div>${stage(gs,0,pick.map(x=>`${t(MK[x.m])} ${t('Modal price')} ${rs(x.p.mod)}`).join('. '))}<div class="legend3d"><span><i style="background:var(--gold)"></i>${L('Best price','सर्वाधिक भाव')}</span><span><i style="background:var(--dem)"></i>${L('Home market','स्थानिक बाजार')}</span><span>${t('Top markets by modal price')} · ₹ / ${t('q')} · ${pn(c)} · ${t('Grade')} ${g}</span></div></div>`})()}
+   const mods=pick.map(x=>x.p.mod),lo=Math.min(...mods)*.8,hi=Math.max(...mods),H=v=>Math.round(30+(v-lo)/((hi-lo)||1)*150),best=so[0].m;
+   const gs=pick.map((x,gi)=>`<div class="grp">${cube(H(x.p.mod),x.m===home()?'var(--dem)':'var(--sup)',`<small>${mkShort(x.m)}</small>${rs(x.p.mod)}`,t('Modal price'),gi*.1).replace('class="cub"',x.m===best?'class="cub top"':'class="cub"').replace('<em class="num">',x.m===best?`<b class="bdg">▲ ${L('Best price','सर्वाधिक भाव')}</b><em class="num">`:'<em class="num">')}</div>`);
+   return `<div>${stage(gs,0,pick.map(x=>`${t(MK[x.m])} ${t('Modal price')} ${rs(x.p.mod)}`).join('. '))}<div class="legend3d"><span><i style="background:var(--sup)"></i>${L('Best price','सर्वाधिक भाव')}</span><span><i style="background:var(--dem)"></i>${L('Home market','स्थानिक बाजार')}</span><span>${t('Top markets by modal price')} · ₹ / ${t('q')} · ${pn(c)} · ${t('Grade')} ${g}</span></div></div>`})()}
  </section>
  <div class="fbar" role="group" aria-label="Filters">
   <label class="f" for="fGp">${t('Village')}<select id="fGp" class="inp" data-c="gp">${Object.keys(GPS).map(k=>`<option value="${k}" ${S.gp===k?'selected':''}>${t(GPS[k])}</option>`).join('')}</select></label>
@@ -238,23 +242,25 @@ function V_markets(){
  <div class="grid g75">
   <section class="card"><div class="ch"><h2>${t('APMC prices')}</h2><span class="muted" style="font-size:18px">₹ ${t('per quintal')}</span></div>
    <div class="scroll"><table class="ptab stack"><caption class="sr">${t('APMC prices')} · ${pn(c)} · ${t('Grade')} ${g} · ${dl(d)}</caption><thead><tr><th>${t('Market')}</th><th class="r">${t('Min')}</th><th class="r">${t('Modal price')}</th><th class="r">${t('Max')}</th><th>${t('Freshness')}</th></tr></thead>
-   <tbody>${rows.filter(x=>x.cmp).map(prow).join('')}${rows.filter(x=>!x.cmp).map(prow).join('')}</tbody></table></div>
+   <tbody>${few(rows.filter(x=>x.cmp).sort((x,y)=>(y.m===home())-(x.m===home())||(y.p&&y.p.mod||0)-(x.p&&x.p.mod||0)),'mk',5).map(prow).join('')}${opened.mk?rows.filter(x=>!x.cmp).map(prow).join(''):''}</tbody></table></div>${moreBtn('mk',rows.length,5,['markets','बाजार'])}
    <p class="muted" style="margin-top:16px">${L('Simulated APMC feed.','नमुना बाजार समिती स्रोत.')} ${L('Updated at','अद्ययावत')} ${dig(S.feeds[home()].chk)} IST${Object.values(S.feeds).some(f=>f.st==='delayed')?' · '+L('Pune update window missed','पुणे अद्यतन वेळ चुकली'):''}. ${t('Reference only. A rate carries no guarantee of sale.')}</p>
-   ${rows.some(x=>!x.cmp)?`<p class="muted small">${L('Rows marked “Not comparable” use a different grade, so they are left out of the comparison.','“तुलना करता येत नाही” अशा ओळी वेगळ्या प्रतीच्या आहेत, म्हणून तुलनेतून वगळल्या.')}</p>`:''}</section>
+   ${opened.mk&&rows.some(x=>!x.cmp)?`<p class="muted small">${L('Rows marked “Not comparable” use a different grade, so they are left out of the comparison.','“तुलना करता येत नाही” अशा ओळी वेगळ्या प्रतीच्या आहेत, म्हणून तुलनेतून वगळल्या.')}</p>`:''}</section>
   <section class="card vcard"><div class="ch"><h2>${t('Village balance')}</h2><span class="muted">${pn(c)} · ${t(GPS[S.gp])} · ${dl(TODAY)}</span></div>
    <div role="img" aria-label="${t('Buyer demand')} ${nf(b.d)} ${t('q')}, ${t('Listed supply')} ${nf(b.s)} ${t('q')}. ${esc(gapSay(b))}">
    ${[['Buyer demand',b.d,'var(--dem)'],['Listed supply',b.s,'var(--sup)']].map(([k,v,col])=>`<div class="vb"><div class="hd"><span>${t(k)}</span><b class="num">${nf(v)} ${t('q')}</b></div><div class="tr"><i style="width:${(v/mx*100).toFixed(1)}%;background:${col}"></i></div></div>`).join('')}</div>
    <div class="gapbox ${b.g===0?'eq':''}">${esc(gapSay(b))}</div>
-   <p class="muted small" style="margin-top:12px">${t('Portal activity only. Figures count open, unexpired listings and buyer requests.')} <a href="#balance">${t('Demand & supply')} →</a></p>${villageMore(c,rows)}</section>
+   <p class="muted small" style="margin-top:12px">${t('Portal activity only. Figures count open, unexpired listings and buyer requests.')} <a href="#balance">${t('Demand & supply')} →</a></p>${villageMore(c)}</section>
  </div>
  ${offer}
  <section class="card" style="margin-top:24px"><div class="row" style="justify-content:space-between"><h2>${t('Trend of modal price')}</h2><div class="row"><span class="seg">${[7,30].map(k=>`<button class="${S.range===k?'on':''}" data-a="range" data-v="${k}">${t(k+' days')}</button>`).join('')}</span><button class="btn sm alt" data-a="tbl">${S.tbl?t('Show chart'):t('Show table')}</button></div></div>
- <div class="mchips" role="group" aria-label="${t('Markets on chart')}">${mkFor(c).map(m=>{const on=tmk().includes(m);return `<button class="chip ${on?'on':''}" data-a="tm" data-v="${m}" aria-pressed="${on}"><i style="background:${MCOL[m]}"></i>${mkShort(m)} <b class="num">${rs(ref(c,m))}</b></button>`}).join('')}</div>
+ <div class="mchips" role="group" aria-label="${t('Markets on chart')}">${few(chartMk,'tc',6).map(m=>{const on=tmk().includes(m);return `<button class="chip ${on?'on':''}" data-a="tm" data-v="${m}" aria-pressed="${on}"><i style="background:${MCOL[m]}"></i>${mkShort(m)} <b class="num">${rs(ref(c,m))}</b></button>`}).join('')}${moreBtn('tc',chartMk.length,6,['markets','बाजार'])}</div>
  <p class="muted small">${L('Gaps mean the market was closed or no approved rate exists. They are never filled in.','रिकाम्या जागा म्हणजे बाजार बंद किंवा मंजूर भाव नाही. त्या भरल्या जात नाहीत.')}</p>
  ${S.tbl?trendTable():`<svg class="chart" id="trend" role="img" aria-label="${t('Trend of modal price')}"></svg>`}</section>
  <p class="muted small" style="margin-top:16px">✱ ${t('Simulated data')}: ${L(`${MKS.length} APMC feeds, fixed demo clock. Reference only. A rate carries no guarantee of sale.`,`${dig(MKS.length)} बाजार समिती नमुना स्रोत, स्थिर डेमो घड्याळ. केवळ संदर्भ. भावाने विक्रीची हमी मिळत नाही.`)}</p>`;}
 const tDays=()=>[...Array(S.range)].map((_,i)=>addD(S.date,i-S.range+1));
-const tmk=()=>{const ok=mkFor(S.crop);let a=(S.tm||[]).filter(m=>ok.includes(m));return a.length?a:ok.slice(0,2)};
+const tmk=()=>{const ok=mkFor(S.crop);let a=(S.tm||[]).filter(m=>ok.includes(m));if(a.length)return a;
+ /* nothing picked yet: the home market and the best-paying one */
+ const best=ok.filter(m=>ref(S.crop,m)).sort((x,y)=>ref(S.crop,y)-ref(S.crop,x))[0];return [...new Set([refMk(S.crop),best].filter(Boolean))]};
 function trendTable(){return `<div class="scroll"><table><thead><tr><th>${t('Date')}</th>${tmk().map(m=>`<th class="r">${t(MK[m])}</th>`).join('')}</tr></thead><tbody>${tDays().reverse().map(d=>`<tr><td>${WD[S.lang][wd(d)]}, ${dl(d)}</td>${tmk().map(m=>{const p=price(S.crop,m,S.grade,d);return `<td class="r">${p&&p.mod?rs(p.mod):p&&p.closed?t('closed'):t('unavailable')}</td>`}).join('')}</tr>`).join('')}</tbody></table></div>`}
 function drawTrend(){const svg=$('#trend');if(!svg)return;const W=svg.clientWidth||600,H=270,pl=58,pr=110,pt=16,pb=32;
  const days=tDays(),ser=Object.fromEntries(tmk().map(m=>[m,[]]));for(const m in ser)ser[m]=days.map(d=>{const p=price(S.crop,m,S.grade,d);return p&&p.mod?p.mod:null});
@@ -262,20 +268,20 @@ function drawTrend(){const svg=$('#trend');if(!svg)return;const W=svg.clientWidt
  if(!all.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">${t('Price unavailable')}</text>`;return}
  let lo=Math.min(...all),hi=Math.max(...all);const pad=(hi-lo)*.15||50;lo-=pad;hi+=pad;
  const x=i=>pl+(W-pl-pr)*(days.length===1?.5:i/(days.length-1)),y=v=>pt+(H-pt-pb)*(1-(v-lo)/(hi-lo));
- let h='';for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;h+=`<line x1="${pl}" x2="${W-pr+10}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)" stroke-opacity=".25"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end">${rs(r10(v))}</text>`}
+ let h='';for(let k=0;k<=4;k++){const v=lo+(hi-lo)*k/4;h+=`<line x1="${pl}" x2="${W-pr+10}" y1="${y(v)}" y2="${y(v)}" stroke="var(--rule)"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end">${rs(r10(v))}</text>`}
  const step=Math.ceil(days.length/(W<500?4:7));days.forEach((d,i)=>{if(i%step===0||i===days.length-1)h+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${dl(d)}</text>`;
   const p=price(S.crop,tmk()[0],S.grade,d);if(p&&p.closed)h+=`<rect x="${x(i)-5}" y="${pt}" width="10" height="${H-pt-pb}" fill="var(--ink2)" opacity=".12"/>`});
  const col=MCOL,nser=Object.keys(ser).length;
  for(const m in ser){let dpath='',pen=false;ser[m].forEach((v,i)=>{if(v==null){pen=false;return}dpath+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});
-  h+=`<path d="${dpath}" fill="none" stroke="${col[m]}" stroke-width="3.5" stroke-linejoin="round" stroke-linecap="round" class="ln"/>`;
+  h+=`<path d="${dpath}" fill="none" stroke="${col[m]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" class="ln"/>`;
   ser[m].forEach((v,i)=>{if(v!=null)h+=`<circle cx="${x(i)}" cy="${y(v)}" r="${days.length>10?3:5}" fill="var(--panel)" stroke="${col[m]}" stroke-width="2.5"><title>${t(MK[m])} ${dl(days[i])}: ${rs(v)}</title></circle>`});
   let li=ser[m].length-1;while(li>0&&ser[m][li]==null)li--;if(ser[m][li]!=null&&nser<=2)h+=`<text class="lab" x="${x(li)+10}" y="${y(ser[m][li])+(m===Object.keys(ser)[0]?14:-6)}" style="fill:${col[m]}">${mkShort(m)} ${rs(ser[m][li])}</text>`}
  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);svg.innerHTML=h;
- svg.querySelectorAll('.ln').forEach(p=>{const len=p.getTotalLength();if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;p.style.strokeDasharray=len;p.style.strokeDashoffset=len;p.getBoundingClientRect();p.style.transition='stroke-dashoffset 1.2s ease';p.style.strokeDashoffset=0});}
+ svg.querySelectorAll('.ln').forEach(p=>{const len=p.getTotalLength();if(RM.matches||!$('#main').classList.contains('anim'))return;p.style.strokeDasharray=len;p.style.strokeDashoffset=len;p.getBoundingClientRect();p.style.transition='stroke-dashoffset 1.2s ease';p.style.strokeDashoffset=0});}
 
 /* ---------- S02 balance ---------- */
 function sacks(q,x0,col,drop){const pos=[[-51,0],[-17,0],[17,0],[51,0],[-34,-30],[0,-30],[34,-30],[-17,-60],[17,-60],[0,-90]];const n=Math.min(pos.length,Math.max(0,Math.ceil(q/5)));let h='';
- for(let i=0;i<n;i++){const[dx,dy]=pos[i];h+=`<g transform="translate(${x0+dx},${146+dy})"><g class="${drop&&i>=n-drop?'drop':''}" style="animation-delay:${drop?(i-(n-drop))*0.12:0}s"><path d="M-17 0Q-20-20-9-27L9-27Q20-20 17 0Z" fill="${col}" stroke="#122F2B" stroke-width="2"/><path d="M-7-27L-5-33L5-33L7-27" fill="${col}" stroke="#122F2B" stroke-width="2"/><path d="M-9-13h18" stroke="#122F2B" stroke-opacity=".35" stroke-width="2"/></g></g>`}return h}
+ for(let i=0;i<n;i++){const[dx,dy]=pos[i];h+=`<g transform="translate(${x0+dx},${146+dy})"><g class="${drop&&i>=n-drop?'drop':''}" style="animation-delay:${drop?(i-(n-drop))*0.12:0}s"><path d="M-17 0Q-20-20-9-27L9-27Q20-20 17 0Z" fill="${col}"/><path d="M-7-27L-5-33L5-33L7-27" fill="${col}"/><path d="M-9-13h18" stroke="#fff" stroke-opacity=".35" stroke-width="2"/></g></g>`}return h}
 const actCrops=(gp,day,c)=>CROPS.filter(k=>{if(k===c)return true;const x=bal(gp,k,day);return x.d||x.s});
 function V_balance(){
  const day=S.bday,c=S.bcrop,b=bal(S.gp,c,day),key=S.gp+c+day,pv=S.prev[key]||{d:b.d,s:b.s};
@@ -285,25 +291,25 @@ function V_balance(){
  const drop=S.just&&S.justKey===key?Math.max(1,Math.ceil(b.s/5)-Math.ceil(pv.s/5)):0;
  const empty=b.d===0&&b.s===0;
  return `<div class="hero"><div><span class="kicker">${t('Demand & supply')} · ${t(GPS[S.gp])}</span><h1>${esc(gapSay(b))}</h1><p>${t('Portal activity only. Figures count open, unexpired listings and buyer requests.')} ${L('Drafts, withdrawn, hidden and expired entries are excluded.','मसुदे, मागे घेतलेल्या, लपवलेल्या व मुदत संपलेल्या नोंदी वगळल्या.')}</p></div></div>
- <div class="filters"><span class="chips10">${CROPS.map(k=>`<button class="chip ${c===k?'on':''}" data-a="bcrop" data-v="${k}" aria-pressed="${c===k}"><i style="background:${PR[k].c}"></i>${pn(k)}</button>`).join('')}</span>
+ <div class="filters"><span class="chips10">${actCrops(S.gp,day,c).map(k=>`<button class="chip ${c===k?'on':''}" data-a="bcrop" data-v="${k}" aria-pressed="${c===k}"><i style="background:${PR[k].c}"></i>${pn(k)}</button>`).join('')}</span>
  <span class="seg">${[TODAY,addD(TODAY,1)].map((d,i)=>`<button class="${day===d?'on':''}" data-a="bday" data-v="${d}">${i?t('Tomorrow'):t('Today')} · ${dl(d)}</button>`).join('')}</span></div>
  <div class="grid g75">
  <section class="card"><div class="vs"><div class="d"><div class="small">${t('Demand')}</div><div class="big num" data-from="${pv.d}" data-to="${b.d}">${nf(b.d)}</div><div class="small">${t('q')}</div></div><div class="x">VS</div><div class="s"><div class="small">${t('Supply')}</div><div class="big num" data-from="${pv.s}" data-to="${b.s}">${nf(b.s)}</div><div class="small">${t('q')}</div></div></div>
  ${empty?`<div class="empty" style="margin-top:18px"><b>${t('No matching records')}</b>${L('The data source is working. Nobody has listed or requested this crop for this day yet.','माहिती स्रोत चालू आहे. या दिवसासाठी अजून कोणी नोंद किंवा मागणी केलेली नाही.')}</div>`:
- `<svg class="scale" viewBox="0 -20 600 320" role="img" aria-label="${esc(gapSay(b))}"><defs><linearGradient id="wood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#C98B4A"/><stop offset="1" stop-color="#8A5A2B"/></linearGradient></defs>
-  <ellipse cx="300" cy="284" rx="230" ry="10" fill="var(--ink)" opacity=".12"/>
-  <path d="M300 156L250 282H350Z" fill="#13463E" stroke="#122F2B" stroke-width="3"/><path d="M300 156L275 282H300Z" fill="#fff" opacity=".12"/>
-  <g id="beam" style="transform:rotate(${pang}deg)"><rect x="40" y="146" width="520" height="14" rx="7" fill="url(#wood)" stroke="#122F2B" stroke-width="3"/>
-  <rect x="48" y="140" width="144" height="8" rx="3" fill="var(--dem)" stroke="#122F2B" stroke-width="2"/><rect x="408" y="140" width="144" height="8" rx="3" fill="var(--sup)" stroke="#122F2B" stroke-width="2"/>
-  <g transform="translate(0,-6)">${sacks(b.d,120,'#4E8FD0',0)}${sacks(b.s,480,'#4FB874',drop)}</g></g>
-  <circle cx="300" cy="153" r="11" fill="#F6C45D" stroke="#122F2B" stroke-width="3"/></svg>`}
+ `<svg class="scale" viewBox="0 -20 600 320" role="img" aria-label="${esc(gapSay(b))}"><defs><linearGradient id="wood" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--ctl)"/><stop offset="1" stop-color="var(--ink2)"/></linearGradient></defs>
+  <ellipse cx="300" cy="284" rx="230" ry="10" fill="var(--ink)" opacity=".06"/>
+  <path d="M300 156L256 282H344Z" fill="var(--ink2)" opacity=".85"/>
+  <g id="beam" style="transform:rotate(${pang}deg)"><rect x="40" y="146" width="520" height="14" rx="7" fill="url(#wood)"/>
+  <rect x="48" y="140" width="144" height="8" rx="3" fill="var(--dem)"/><rect x="408" y="140" width="144" height="8" rx="3" fill="var(--sup)"/>
+  <g transform="translate(0,-6)">${sacks(b.d,120,'var(--dem)',0)}${sacks(b.s,480,'var(--sup)',drop)}</g></g>
+  <circle cx="300" cy="153" r="9" fill="var(--surface)" stroke="var(--ink2)" stroke-width="3"/></svg>`}
  <p class="say">${b.g>0?'↙ ':b.g<0?'↘ ':'⇔ '}${t('Gap')}: <span class="num">${b.g>0?'+':''}${nf(b.g)} ${t('q')}</span></p><p class="muted small">${L('Gap = demand − supply. Positive means buyers want more.','फरक = मागणी − पुरवठा. धन म्हणजे खरेदीदारांना जास्त हवे.')} ${t('Sold')}: <b>${nf(b.sold)} ${t('q')}</b></p></section>
  <section class="card"><h2>${pn(c)} · ${t(GPS[S.gp])}</h2>
-  ${(()=>{const xs=actCrops(S.gp,day,c).slice(0,6).map(k=>[k,bal(S.gp,k,day)]),m=Math.max(1,...xs.flatMap(([,x])=>[x.d,x.s])),H=v=>Math.round(8+v/m*150);
-   return stage(xs.map(([k,x],gi)=>`<div class="grp" style="${k===c?'':'opacity:.55'}">${cube(H(x.d),'var(--dem)',nf(x.d),t('Demand'),gi*.12)}${cube(H(x.s),'var(--sup)',nf(x.s),t('Supply'),gi*.12+.08)}<a class="gc" href="#balance" data-a="bcrop" data-v="${k}">${pn(k)}</a></div>`),1,xs.map(([k,x])=>`${pn(k)}: ${t('Demand')} ${nf(x.d)}, ${t('Supply')} ${nf(x.s)} ${t('q')}`).join('. '))})()}
+  ${(()=>{const xs=actCrops(S.gp,day,c).slice(0,6).map(k=>[k,bal(S.gp,k,day)]),m=Math.max(1,...xs.flatMap(([,x])=>[x.d,x.s])),H=v=>Math.round(6+v/m*130);
+   return stage(xs.map(([k,x],gi)=>`<div class="grp" style="${k===c?'':'opacity:.45'}">${cube(H(x.d),'var(--dem)',nf(x.d),t('Demand'),gi*.12)}${cube(H(x.s),'var(--sup)',nf(x.s),t('Supply'),gi*.12+.08)}<a class="gc" href="#balance" data-a="bcrop" data-v="${k}">${pn(k)}</a></div>`),1,xs.map(([k,x])=>`${pn(k)}: ${t('Demand')} ${nf(x.d)}, ${t('Supply')} ${nf(x.s)} ${t('q')}`).join('. '))})()}
   <div class="bars" role="img" aria-label="${t('Demand')} ${nf(b.d)} ${t('q')}, ${t('Supply')} ${nf(b.s)} ${t('q')}">${[['Demand',b.d,'var(--dem)'],['Supply',b.s,'var(--sup)']].map(([k,v,col])=>`<div class="bar"><span>${t(k)}</span><div class="tr"><b style="width:${(v/mx*100).toFixed(1)}%;background:${col}"></b></div><span class="num">${nf(v)} ${t('q')}</span></div>`).join('')}</div>
   <div class="scroll" style="margin-top:18px"><table><caption class="sr">${t('Balance')}</caption><thead><tr><th>${t('Crop')}</th><th class="r">${t('Demand')}</th><th class="r">${t('Supply')}</th><th class="r">${t('Gap')}</th></tr></thead><tbody>
-  ${actCrops(S.gp,day,c).map(k=>{const x=bal(S.gp,k,day);return `<tr><td><button class="chip mini ${k===c?'on':''}" data-a="bcrop" data-v="${k}" style="min-height:40px"><i style="background:${PR[k].c}"></i>${pn(k)}</button></td><td class="r">${nf(x.d)}</td><td class="r">${nf(x.s)}</td><td class="r"><b>${x.g>0?'+':''}${nf(x.g)}</b></td></tr>`}).join('')}</tbody></table></div>
+  ${few(actCrops(S.gp,day,c),'bt',6).map(k=>{const x=bal(S.gp,k,day);return `<tr><td><button class="chip mini ${k===c?'on':''}" data-a="bcrop" data-v="${k}" style="min-height:40px"><i style="background:${PR[k].c}"></i>${pn(k)}</button></td><td class="r">${nf(x.d)}</td><td class="r">${nf(x.s)}</td><td class="r"><b>${x.g>0?'+':''}${nf(x.g)}</b></td></tr>`}).join('')}</tbody></table></div>${moreBtn('bt',actCrops(S.gp,day,c).length,6,['crops','पिके'])}
   <p class="muted small" style="margin-top:12px">${L('Other villages are never mixed in. Switch village in the top bar.','इतर गावांची माहिती मिसळली जात नाही. वरच्या पट्टीत गाव बदला.')}</p>
   ${S.role==='farmer'?`<a class="btn" href="#sell" style="margin-top:8px">${ic('sell')} ${t('List produce')}</a>`:S.role==='visitor'?`<a class="btn gold" href="#sign-in" style="margin-top:8px">${L('Sign in to list or buy','नोंद किंवा खरेदीसाठी साइन इन')}</a>`:''}
  </section></div>
@@ -314,7 +320,7 @@ let sg={u:null,step:1,err:''};
 function V_signin(){
  const ids=Object.keys(USERS);
  if(sg.step===1)return `<div class="hero"><div><span class="kicker">${t('Sign in')}</span><h1>${L('Who is using the portal?','पोर्टल कोण वापरत आहे?')}</h1><p>${L('Visitors can read prices and village totals without signing in. Pick a fictional test identity to publish, quote or review private records.','अभ्यागत साइन इन न करता भाव व गावाची बेरीज पाहू शकतात. नोंद, दर किंवा खाजगी नोंदी पाहण्यासाठी काल्पनिक चाचणी ओळख निवडा.')}</p></div></div>
- <div class="ids">${ids.map(k=>{const u=USERS[k];return `<button class="card id ${S.user===k?'on':''}" data-a="pick" data-v="${k}"><span class="av" style="background:${u.c}">${k}</span><b style="font-size:18px">${esc(un(k))}</b><span>${t(ROLE[u.role])}</span><span class="small muted" style="${S.user===k?'color:#122F2B':''}">${u.ph} · ${u.gps.slice(0,6).map(g=>t(GPS[g])).join(', ')}${u.gps.length>6?' +'+dig(u.gps.length-6):''}</span></button>`}).join('')}</div>
+ <div class="ids">${ids.map(k=>{const u=USERS[k];return `<button class="card id ${S.user===k?'on':''}" data-a="pick" data-v="${k}"><span class="av ${u.role}">${k}</span><b style="font-size:16px">${esc(un(k))}</b><span>${t(ROLE[u.role])}</span><span class="small muted">${u.ph} · ${u.gps.slice(0,3).map(g=>t(GPS[g])).join(', ')}${u.gps.length>3?' +'+dig(u.gps.length-3):''}</span></button>`}).join('')}</div>
  ${S.user?`<div class="row" style="margin-top:24px"><button class="btn bad" data-a="signout">${t('Sign out')}</button></div>`:''}`;
  const u=USERS[sg.u];
  return `<div class="hero"><div><span class="kicker">${t('Phone verification')}</span><h1>${esc(un(sg.u))}</h1><p>${L('We sent a one-time code to','एकदा वापरायचा कोड पाठवला:')} <b>${u.ph}</b>. ${L('Demo code','डेमो कोड')}: <b>${dig('123456')}</b></p></div></div>
@@ -387,25 +393,25 @@ function lotCard(l,mine){const sold=(l.total-l.open)/100,qs=S.quotes.filter(x=>x
  <div class="small muted">${l.id} · ${t(GPS[l.gp])} · ${dl(l.day)} · ${t('Expires')} ${tm(l.exp)}${l.ask?' · '+L('ask','अपेक्षा')+' '+rs(l.ask):''}</div>
  ${mine&&l.st==='open'?`<div class="row">${qs?`<a class="btn sm dem" href="#offers" data-a="cmpLot" data-v="${l.id}">${dig(qs)} ${L('quote(s)','दर')} →</a>`:''}<button class="btn sm alt" data-a="editLot" data-v="${l.id}">${t('Edit')}</button><button class="btn sm bad" data-a="wdLot" data-v="${l.id}">${t('Withdraw')}</button></div>`:''}
  ${l.why?`<div class="small muted">${t('Reason')}: ${esc(l.why)}</div>`:''}</article>`}
-function V_mylots(){const mine=S.lots.filter(l=>l.own===S.user),f=S.lotf;
+function V_mylots(){const mine=newest(S.lots.filter(l=>l.own===S.user)),f=S.lotf;
  const sts=['all','open','pending','withdrawn','sold'];const list=f==='all'?mine:f==='pending'?[]:mine.filter(l=>f==='sold'?l.total>l.open:l.st===f);
  const pend=S.drafts.filter(d=>d.own===S.user);
  return `<div class="hero"><div><span class="kicker">${t('My listings')}</span><h1>${L(`${mine.filter(l=>l.st==='open').length} lots open, ${nf(mine.reduce((a,l)=>a+(l.st==='open'?l.open:0),0)/100)} q on offer`,`${dig(mine.filter(l=>l.st==='open').length)} लॉट उघडे, ${nf(mine.reduce((a,l)=>a+(l.st==='open'?l.open:0),0)/100)} क्विंटल विक्रीस`)}</h1></div><a class="btn" href="#sell">${ic('sell')} ${t('List produce')}</a></div>
  <div class="filters">${sts.map(k=>`<button class="chip ${f===k?'on':''}" data-a="lotf" data-v="${k}">${t(k==='all'?'All':k)}</button>`).join('')}</div>
  ${f==='pending'||f==='all'?pend.map(d=>`<div class="banner warn">${t('pending')} · ${pn(d.pr)} ${qq(d.kg)} · ${L('not in village totals until synced','सिंक होईपर्यंत बेरजेत नाही')} <a class="btn sm alt" href="#account">${t('Saved drafts')} →</a></div>`).join(''):''}
- ${list.length?`<div class="grid g2">${list.map(l=>lotCard(l,true)).join('')}</div>`:`<div class="empty"><b>${t('No matching records')}</b>${L('Try another status.','दुसरी स्थिती निवडा.')}</div>`}`}
+ ${list.length?`<div class="grid g2">${few(list,'ml',8).map(l=>lotCard(l,true)).join('')}</div>${moreBtn('ml',list.length,8,['lots','लॉट'])}`:`<div class="empty"><b>${t('No matching records')}</b>${L('Try another status.','दुसरी स्थिती निवडा.')}</div>`}`}
 
 /* ---------- S06 buy ---------- */
 function V_buy(){const u=USERS[S.user],myR=S.reqs.filter(r=>r.own===S.user);
- const lots=S.lots.filter(l=>live(l)&&l.open>0&&u.gps.includes(l.gp));
+ const lots=newest(S.lots.filter(l=>live(l)&&l.open>0&&u.gps.includes(l.gp)));
  return `<div class="hero"><div><span class="kicker">${t('Buy')} · <span class="pill verified">✓ ${t('verified')}</span></span><h1>${L(`${lots.length} open lots across ${u.gps.length} villages`,`${dig(u.gps.length)} गावांत ${dig(lots.length)} उघडे लॉट`)}</h1><p>${L('Farmers stay anonymous. Link a quote to your own request for the same village, crop and day. Quotes are indicative and do not reserve produce.','शेतकऱ्यांची ओळख गुप्त राहते. त्याच गाव, पीक व दिवसाच्या तुमच्या मागणीशी दर जोडा. दर सूचक असतात, माल राखून ठेवत नाहीत.')}</p></div><button class="btn dem" data-a="newReq">+ ${L('New request','नवीन मागणी')}</button></div>
  <h2 style="margin-bottom:14px">${t('My requests')}</h2>
- <div class="grid g3" style="margin-bottom:30px">${myR.map(r=>{const st=r.exp<=NOW&&r.st==='open'?'expired':r.st;return `<article class="card lot" style="--c:var(--dem)"><div class="top"><b>${r.id} · ${pn(r.pr)}</b><span class="pill ${st}">${t(st)}</span></div><div class="mid num">${qq(r.open)}</div><div class="small muted">${t(GPS[r.gp])} · ${dl(r.day)} · ${t('Expires')} ${tm(r.exp)}${r.tgt?' · '+L('target','लक्ष्य')+' '+rs(r.tgt):''}</div>${st==='open'?`<div class="row"><button class="btn sm alt" data-a="closeReq" data-v="${r.id}">${L('Close request','मागणी बंद करा')}</button></div>`:''}</article>`}).join('')}</div>
+ <div class="grid g3">${few(newest(myR).sort((x,y)=>live(y)-live(x)),'req',8).map(r=>{const st=r.exp<=NOW&&r.st==='open'?'expired':r.st;return `<article class="card lot" style="--c:var(--dem)"><div class="top"><b>${r.id} · ${pn(r.pr)}</b><span class="pill ${st}">${t(st)}</span></div><div class="mid num">${qq(r.open)}</div><div class="small muted">${t(GPS[r.gp])} · ${dl(r.day)} · ${t('Expires')} ${tm(r.exp)}${r.tgt?' · '+L('target','लक्ष्य')+' '+rs(r.tgt):''}</div>${st==='open'?`<div class="row"><button class="btn sm alt" data-a="closeReq" data-v="${r.id}">${L('Close request','मागणी बंद करा')}</button></div>`:''}</article>`}).join('')}</div><div style="margin-bottom:30px">${moreBtn('req',myR.length,8,['requests','मागण्या'])}</div>
  <h2 style="margin-bottom:14px">${t('Open lots')}</h2>
- <div class="grid g3">${lots.map(l=>{const has=myR.some(r=>live(r)&&r.gp===l.gp&&r.pr===l.pr&&r.day===l.day);const mineQ=S.quotes.find(x=>x.lot===l.id&&x.by===S.user&&x.st==='open');
+ <div class="grid g3">${few(lots,'lots',9).map(l=>{const has=myR.some(r=>live(r)&&r.gp===l.gp&&r.pr===l.pr&&r.day===l.day);const mineQ=S.quotes.find(x=>x.lot===l.id&&x.by===S.user&&x.st==='open');
   return `<article class="card lot" style="--c:${PR[l.pr].c}"><div class="top"><h3>${pn(l.pr)} · A</h3><span class="small muted">${l.id}</span></div><div class="mid num">${qq(l.open)}</div><div class="small muted">${t(GPS[l.gp])} · ${t('Farmer')} ✱✱✱ · ${dl(l.day)} · ${t('Expires')} ${tm(l.exp)}</div>${l.notes?`<div class="small">“${esc(l.notes)}”</div>`:''}
   ${mineQ?`<span class="pill pending">${L('Your quote','तुमचा दर')} ${rs(mineQ.rate)} · ${qq(mineQ.kg)}</span>`:''}
-  <button class="btn sm ${has?'dem':'alt'}" data-a="quote" data-v="${l.id}" ${has&&!S.offline?'':'disabled'}>${mineQ?L('Revise quote','दर बदला'):t('Send quote')}</button>${!has?`<span class="small muted">${L('Create a matching request first.','आधी जुळणारी मागणी तयार करा.')}</span>`:S.offline?`<span class="small muted">${L('Needs a connection.','इंटरनेट लागते.')}</span>`:''}</article>`}).join('')}</div>`}
+  <button class="btn sm ${has?'dem':'alt'}" data-a="quote" data-v="${l.id}" ${has&&!S.offline?'':'disabled'}>${mineQ?L('Revise quote','दर बदला'):t('Send quote')}</button>${!has?`<span class="small muted">${L('Create a matching request first.','आधी जुळणारी मागणी तयार करा.')}</span>`:S.offline?`<span class="small muted">${L('Needs a connection.','इंटरनेट लागते.')}</span>`:''}</article>`}).join('')}</div>${moreBtn('lots',lots.length,9,['lots','लॉट'])}`}
 function quoteForm(id){quoteKey=newKey();const l=S.lots.find(x=>x.id===id),rs_=S.reqs.filter(r=>r.own===S.user&&live(r)&&r.gp===l.gp&&r.pr===l.pr&&r.day===l.day);const r0=rs_[0];
  show(`<h2 id="mt">${t('Send quote')} · ${l.id}</h2><p class="muted">${pn(l.pr)} · ${t(GPS[l.gp])} · ${qq(l.open)} ${t('open')}</p>
  <form id="qF" novalidate><div class="fgrid">
@@ -429,6 +435,7 @@ async function sendQuote(lid){const l=S.lots.find(x=>x.id===lid),r=S.reqs.find(x
  await sync();hide();toast(L(`Quote ${id} sent privately. Demand and sold volume do not change.`,`दर ${id} खाजगीरित्या पाठवला. मागणी व विक्री प्रमाण बदलत नाही.`));render()}
 
 /* ---------- S07 offers & comparison ---------- */
+const openFirst=xs=>newest(xs).sort((a,b)=>(b.st==='open')-(a.st==='open'));
 function cmpMk(c,gp){const ms=mkFor(c).filter(m=>ref(c,m)).sort((a,b)=>ref(c,b)-ref(c,a));const h=ms.includes(home(gp))?home(gp):ms[ms.length-1];return [h,...ms.filter(m=>m!==h).slice(0,1)]}
 function cmpBlock(qt){const l=S.lots.find(x=>x.id===qt.lot),q=qt.kg/100;
  const rows=[...cmpMk(l.pr,l.gp).map(m=>({k:m,lab:L(mkShort(m)+' reference',mkShort(m)+' संदर्भ'),sub:t('Delivered to market'),rate:ref(l.pr,m)})),{k:qt.id,lab:(qt.terms==='farm'?t('Farm pickup'):t('Delivered to market'))+' · '+L('quote','दर'),sub:esc(un(qt.by))+' · '+qt.id,rate:qt.rate,quote:1}];
@@ -448,11 +455,11 @@ function cmpBlock(qt){const l=S.lots.find(x=>x.id===qt.lot),q=qt.kg/100;
 function V_offers(){
  if(S.role==='buyer'){const mine=S.quotes.filter(x=>x.by===S.user);
   return `<div class="hero"><div><span class="kicker">${t('Offers')}</span><h1>${L(`${mine.filter(x=>x.st==='open').length} open quotes sent`,`${dig(mine.filter(x=>x.st==='open').length)} उघडे दर पाठवले`)}</h1></div><a class="btn dem" href="#buy">${t('Open lots')} →</a></div>
-  ${mine.length?`<div class="q">${mine.map(x=>{const l=S.lots.find(y=>y.id===x.lot);const st=x.st==='open'&&x.exp<=NOW?'expired':x.st;return `<div class="qi"><span><b>${x.id}</b> · ${pn(l.pr)} · ${l.id} · ${x.req}<br><span class="small muted">${qq(x.kg)} × ${rs(x.rate)} · ${x.terms==='farm'?t('Farm pickup'):t('Delivered to market')} · ${t('Expires')} ${tm(x.exp)}</span></span><span class="row"><span class="pill ${st}">${t(st)}</span>${st==='open'?`<button class="btn sm bad" data-a="wdQuote" data-v="${x.id}">${t('Withdraw')}</button>`:''}</span></div>`}).join('')}</div>`:`<div class="empty"><b>${t('No matching records')}</b>${L('Send a quote from Buy.','खरेदी विभागातून दर पाठवा.')}</div>`}`}
- const myLots=S.lots.filter(l=>l.own===S.user).map(l=>l.id),qs=S.quotes.filter(x=>myLots.includes(x.lot));
+  ${mine.length?`<div class="q">${few(openFirst(mine),'sq',8).map(x=>{const l=S.lots.find(y=>y.id===x.lot);const st=x.st==='open'&&x.exp<=NOW?'expired':x.st;return `<div class="qi"><span><b>${x.id}</b> · ${pn(l.pr)} · ${l.id} · ${x.req}<br><span class="small muted">${qq(x.kg)} × ${rs(x.rate)} · ${x.terms==='farm'?t('Farm pickup'):t('Delivered to market')} · ${t('Expires')} ${tm(x.exp)}</span></span><span class="row"><span class="pill ${st}">${t(st)}</span>${st==='open'?`<button class="btn sm bad" data-a="wdQuote" data-v="${x.id}">${t('Withdraw')}</button>`:''}</span></div>`}).join('')}</div>${moreBtn('sq',mine.length,8,['quotes','दर'])}`:`<div class="empty"><b>${t('No matching records')}</b>${L('Send a quote from Buy.','खरेदी विभागातून दर पाठवा.')}</div>`}`}
+ const myLots=S.lots.filter(l=>l.own===S.user).map(l=>l.id),qs=newest(S.quotes.filter(x=>myLots.includes(x.lot)));
  const open=qs.filter(x=>x.st==='open'&&x.exp>NOW);let cur=open.find(x=>x.id===S.cmp)||open[0];
  return `<div class="hero"><div><span class="kicker">${t('Buyer quotes')}</span><h1>${open.length?L(`${open.length} private quote${open.length>1?'s':''} waiting for you`,`${dig(open.length)} खाजगी दर तुमची वाट पाहत आहेत`):L('No open quotes yet','अजून उघडे दर नाहीत')}</h1><p>${L('Only you and the buyer see these terms. Declining closes the quote only.','या अटी फक्त तुम्हाला व खरेदीदाराला दिसतात. नाकारल्याने फक्त तो दर बंद होतो.')}</p></div></div>
- ${qs.length?`<div class="q" style="margin-bottom:26px">${qs.map(x=>{const l=S.lots.find(y=>y.id===x.lot);const st=x.st==='open'&&x.exp<=NOW?'expired':x.st;const live_=st==='open';return `<div class="qi" style="${cur&&cur.id===x.id?'outline:3px solid var(--gold)':''}"><span><b>${x.id}</b> · ${pn(l.pr)} · ${l.id}<br><span class="small muted">${esc(un(x.by))} · ${qq(x.kg)} × ${rs(x.rate)} · ${x.terms==='farm'?t('Farm pickup'):t('Delivered to market')} · ${t('Expires')} ${tm(x.exp)} IST</span></span><span class="row"><span class="pill ${st}">${t(st)}</span>${live_?`<button class="btn sm alt" data-a="cmpQ" data-v="${x.id}">${L('Compare','तुलना')}</button><button class="btn sm alt" data-a="decline" data-v="${x.id}">${t('Decline')}</button><button class="btn sm" data-a="sale" data-v="${x.id}" ${S.offline?'disabled':''}>${t('Record sale')}</button>`:''}</span></div>`}).join('')}</div>`:`<div class="empty" style="margin-bottom:26px"><b>${t('No matching records')}</b>${L('When a buyer quotes on your lot it appears here. Try signing in as buyer B01 and quoting on your lot.','खरेदीदाराने दर दिल्यास तो इथे दिसेल. B01 खरेदीदार म्हणून साइन इन करून तुमच्या लॉटवर दर देऊन पहा.')}</div>`}
+ ${qs.length?`<div class="q">${few(openFirst(qs),'fq',8).map(x=>{const l=S.lots.find(y=>y.id===x.lot);const st=x.st==='open'&&x.exp<=NOW?'expired':x.st;const live_=st==='open';return `<div class="qi" style="${cur&&cur.id===x.id?'outline:2px solid var(--pri);outline-offset:2px':''}"><span><b>${x.id}</b> · ${pn(l.pr)} · ${l.id}<br><span class="small muted">${esc(un(x.by))} · ${qq(x.kg)} × ${rs(x.rate)} · ${x.terms==='farm'?t('Farm pickup'):t('Delivered to market')} · ${t('Expires')} ${tm(x.exp)} IST</span></span><span class="row"><span class="pill ${st}">${t(st)}</span>${live_?`<button class="btn sm alt" data-a="cmpQ" data-v="${x.id}">${L('Compare','तुलना')}</button><button class="btn sm alt" data-a="decline" data-v="${x.id}">${t('Decline')}</button><button class="btn sm" data-a="sale" data-v="${x.id}" ${S.offline?'disabled':''}>${t('Record sale')}</button>`:''}</span></div>`}).join('')}</div><div style="margin-bottom:26px">${moreBtn('fq',qs.length,8,['quotes','दर'])}</div>`:`<div class="empty" style="margin-bottom:26px"><b>${t('No matching records')}</b>${L('When a buyer quotes on your lot it appears here. Try signing in as buyer B01 and quoting on your lot.','खरेदीदाराने दर दिल्यास तो इथे दिसेल. B01 खरेदीदार म्हणून साइन इन करून तुमच्या लॉटवर दर देऊन पहा.')}</div>`}
  ${cur?`<section class="card" id="cmpCard">${cmpBlock(cur)}</section>`:''}`}
 function saleForm(qid){saleKey=newKey();const qt=S.quotes.find(x=>x.id===qid),l=S.lots.find(x=>x.id===qt.lot);
  show(`<h2 id="mt">${t('Record sale')} · ${qt.id}</h2><p class="muted">${L('Record only after the goods are sold. Confirm once.','माल विकल्यानंतरच नोंदवा. एकदाच खात्री करा.')}</p>
@@ -483,7 +490,7 @@ async function confirmSale(qid,btn){const qt=S.quotes.find(x=>x.id===qid),l=S.lo
 function gpRows(gp){return CROPS.filter(c=>{const b=bal(gp,c,TODAY);return b.d||b.s||S.sales.some(x=>x.gp===gp&&x.pr===c)}).map(c=>{const b=bal(gp,c,TODAY);const ss=S.sales.filter(x=>x.gp===gp&&x.pr===c&&!x.rev);const val=ss.reduce((a,x)=>a+x.kg/100*x.rate,0),q=ss.reduce((a,x)=>a+x.kg/100,0);return{gp,c,...b,real:q?Math.round(val/q*100)/100:null,modal:ref(c,refMk(c,gp)),mm:refMk(c,gp)}})}
 function V_gp(){const gp=USERS[S.user].gps[0],rows=gpRows(gp),cov=S.cov;
  const sold=rows.reduce((a,r)=>a+r.sold,0),appsP=S.apps.filter(a=>a.st==='pending');
- const real=rows.filter(r=>r.real&&r.modal);
+ const real=rows.filter(r=>r.real&&r.modal),late=MKS.filter(m=>fresh(m)!=='fresh');
  return `<div class="hero"><div><span class="kicker">${t('GP desk')} · ${t(GPS[gp])}</span><h1>${L(`${t(GPS[gp])} today: ${nf(rows[0].s)} q onion listed against ${nf(rows[0].d)} q wanted`,`${t(GPS[gp])} आज: ${nf(rows[0].d)} क्विंटल कांद्याच्या मागणीसमोर ${nf(rows[0].s)} क्विंटल नोंद`)}</h1><p>${L('Scope','व्याप्ती')}: ${t(GPS[gp])} ${L('only','फक्त')} · ${dl(addD(TODAY,-6))}–${dl(TODAY)} · ${L('last refresh','शेवटचे अद्यतन')} ${dig('10:00')} IST · ${L('portal coverage only','फक्त पोर्टल व्याप्ती')}</p></div><div class="row"><button class="btn gold" data-a="export" data-v="json">${t('Export')} JSON</button><button class="btn alt" data-a="export" data-v="csv">CSV</button></div></div>
  <div class="grid g3 kpi" style="margin-bottom:26px">
   <div class="card"><span class="muted small">${t('Registration coverage')}</span><div class="big num">${cov.d?nf(Math.round(cov.n/cov.d*1000)/10)+'%':nf(cov.n)}</div><span class="small">${cov.d?`${nf(cov.n)} / ${nf(cov.d)} ${L('eligible farmers','पात्र शेतकरी')}`:L('registered · coverage unavailable (no approved eligible count)','नोंदणीकृत · व्याप्ती उपलब्ध नाही')}</span></div>
@@ -491,16 +498,16 @@ function V_gp(){const gp=USERS[S.user].gps[0],rows=gpRows(gp),cov=S.cov;
   <div class="card"><span class="muted small">${t('Volume sold')}</span><div class="big num">${nf(sold)} <span class="unit" style="font-size:18px">${t('q')}</span></div><span class="small">${L('farmer-reported, net of reversals','शेतकऱ्याने नोंदवलेले')}</span></div>
   <div class="card"><span class="muted small">${t('Realised price')}</span><div class="big num">${real.length?rs(real[0].real):'—'}</div><span class="small">${real.length?L(`vs same-day modal ${rs(real[0].modal)} (${nf(Math.round((real[0].real-real[0].modal)/real[0].modal*1000)/10)}%)`,`समान दिवसाच्या सरासरी ${rs(real[0].modal)} च्या तुलनेत`):L('No sales yet. Query succeeded, so zero is real.','अजून विक्री नाही. माहिती यशस्वी, म्हणून शून्य खरे.')}</span></div>
  </div>
- <section class="card" style="margin-bottom:26px"><h2>${L('Open quantities by crop','पिकानुसार उघडे प्रमाण')}</h2><div class="scroll"><table class="stack" style="margin-top:12px"><thead><tr><th>${t('Crop')}</th><th class="r">${t('Supply')} ${t('q')}</th><th class="r">${t('Demand')} ${t('q')}</th><th class="r">${t('Gap')}</th><th class="r">${t('Sold')} ${t('q')}</th><th class="r">${t('Modal price')}</th></tr></thead><tbody>${rows.map(r=>`<tr><td>${pn(r.c)}</td><td class="r">${nf(r.s)}</td><td class="r">${nf(r.d)}</td><td class="r">${r.g>0?'+':''}${nf(r.g)}</td><td class="r">${nf(r.sold)}</td><td class="r">${rs(r.modal)} <span class="small muted">${r.mm}</span></td></tr>`).join('')}</tbody></table></div>
- <p class="small muted">${t('Feed health')}: ${MKS.map(m=>`${t(MK[m])} <span class="pill ${fresh(m)}">${t(fresh(m))}</span>`).join(' · ')}</p></section>
+ <section class="card" style="margin-bottom:26px"><h2>${L('Open quantities by crop','पिकानुसार उघडे प्रमाण')}</h2><div class="scroll"><table class="stack" style="margin-top:12px"><thead><tr><th>${t('Crop')}</th><th class="r">${t('Supply')} ${t('q')}</th><th class="r">${t('Demand')} ${t('q')}</th><th class="r">${t('Gap')}</th><th class="r">${t('Sold')} ${t('q')}</th><th class="r">${t('Modal price')}</th></tr></thead><tbody>${few(rows,'gpr',6).map(r=>`<tr><td>${pn(r.c)}</td><td class="r">${nf(r.s)}</td><td class="r">${nf(r.d)}</td><td class="r">${r.g>0?'+':''}${nf(r.g)}</td><td class="r">${nf(r.sold)}</td><td class="r">${rs(r.modal)} <span class="small muted">${r.mm}</span></td></tr>`).join('')}</tbody></table></div>
+ ${moreBtn('gpr',rows.length,6,['crops','पिके'])}<p class="small muted">${t('Feed health')}: <span class="pill fresh">${nf(MKS.length-late.length)} ${t('fresh')}</span>${late.map(m=>` <span class="pill ${fresh(m)}">${mkShort(m)} · ${t(fresh(m))}</span>`).join('')}</p></section>
  <div class="grid g2">
- <section class="card"><h2>${t('Buyer applications')}</h2><div class="q" style="margin-top:12px">${S.apps.map(a=>`<div class="qi"><span><b>${esc(a.name)}</b> · ${a.id}<br><span class="small muted">${esc(a.proof)} · ${L('submitted by','सादर करणारे')} ${a.by}</span></span><span class="row"><span class="pill ${a.st}">${t(a.st)}</span>${a.st==='pending'?`<button class="btn sm" data-a="app" data-v="${a.id}|verified">${t('Approve')}</button><button class="btn sm bad" data-a="app" data-v="${a.id}|rejected">${t('Reject')}</button>`:''}</span></div>`).join('')}</div><p class="small muted">${L('A second operator reviews applications submitted by the first.','पहिल्या ऑपरेटरने सादर केलेले अर्ज दुसरा तपासतो.')}</p></section>
+ <section class="card"><h2>${t('Buyer applications')}</h2><div class="q" style="margin-top:12px">${few([...S.apps].sort((a,b)=>(b.st==='pending')-(a.st==='pending')),'ap',4).map(a=>`<div class="qi"><span><b>${esc(a.name)}</b> · ${a.id}<br><span class="small muted">${esc(a.proof)} · ${L('submitted by','सादर करणारे')} ${a.by}</span></span><span class="row"><span class="pill ${a.st}">${t(a.st)}</span>${a.st==='pending'?`<button class="btn sm" data-a="app" data-v="${a.id}|verified">${t('Approve')}</button><button class="btn sm bad" data-a="app" data-v="${a.id}|rejected">${t('Reject')}</button>`:''}</span></div>`).join('')}</div>${moreBtn('ap',S.apps.length,4,['applications','अर्ज'])}<p class="small muted">${L('A second operator reviews applications submitted by the first.','पहिल्या ऑपरेटरने सादर केलेले अर्ज दुसरा तपासतो.')}</p></section>
  <section class="card"><h2>${t('Flagged lots')}</h2><div class="q" style="margin-top:12px">${S.flags.map(f=>{const l=S.lots.find(x=>x.id===f.lot);return `<div class="qi"><span><b>${f.lot}</b> · ${pn(l.pr)} ${qq(l.open)}<br><span class="small muted">${esc(f.why)}</span></span><span class="row"><span class="pill ${l.hid?'hidden':'open'}">${l.hid?t('hidden'):t('open')}</span><button class="btn sm ${l.hid?'alt':'bad'}" data-a="flag" data-v="${f.id}">${l.hid?t('Restore'):t('Hide')}</button></span></div>`}).join('')}</div><p class="small muted">${L('Hiding removes the lot from public totals at once.','लपवल्यावर लॉट लगेच सार्वजनिक बेरजेतून निघतो.')}</p></section>
  <section class="card"><h2>${t('Assist a farmer')}</h2><p class="muted small">${L('Start a farmer-approved session. The farmer stays the owner; you are recorded as the actor.','शेतकऱ्याच्या परवानगीने सत्र सुरू करा. मालक शेतकरीच राहतो; तुमची नोंद कर्ता म्हणून.')}</p>
   <label class="f" for="asF">${t('Farmer')}<select class="inp" id="asF"><option value="F01">${esc(un('F01'))} · ${USERS.F01.ph}</option></select></label>
   <label class="row" style="margin:12px 0;font-weight:600"><input type="checkbox" id="asC" style="width:24px;height:24px"> ${L('Farmer verified the phone code and agrees','शेतकऱ्याने फोन कोड पडताळला व संमती दिली')}</label>
   <button class="btn" data-a="assist">${L('Start assisted listing','मदतीने नोंद सुरू करा')}</button></section>
- <section class="card"><h2>${L('Sale corrections','विक्री दुरुस्ती')}</h2>${S.sales.length?`<div class="q" style="margin-top:12px">${S.sales.map(s=>`<div class="qi"><span><b>${s.id}</b> · ${pn(s.pr)} ${qq(s.kg)} × ${rs(s.rate)}</span><span class="pill ${s.rev?'withdrawn':'closed'}">${s.rev?L('reversed','उलटवले'):L('recorded','नोंदवले')}</span></div>`).join('')}</div>`:`<div class="empty" style="margin-top:12px"><b>${L('Queue empty','रांग रिकामी')}</b>${L('Farmers request corrections with a reason.','शेतकरी कारणासह दुरुस्ती मागतात.')}</div>`}</section>
+ <section class="card"><h2>${L('Sale corrections','विक्री दुरुस्ती')}</h2>${S.sales.length?`<div class="q" style="margin-top:12px">${few([...S.sales].sort((a,b)=>!!b.rev-!!a.rev),'sc',5).map(s=>`<div class="qi"><span><b>${s.id}</b> · ${pn(s.pr)} ${qq(s.kg)} × ${rs(s.rate)}</span><span class="pill ${s.rev?'withdrawn':'closed'}">${s.rev?L('reversed','उलटवले'):L('recorded','नोंदवले')}</span></div>`).join('')}</div>${moreBtn('sc',S.sales.length,5,['sales','विक्री'])}`:`<div class="empty" style="margin-top:12px"><b>${L('Queue empty','रांग रिकामी')}</b>${L('Farmers request corrections with a reason.','शेतकरी कारणासह दुरुस्ती मागतात.')}</div>`}</section>
  </div>`}
 async function exportData(fmt){const gp=USERS[S.user].gps[0];const txt=(await send('/exports',{format:fmt})).data.content;
  show(`<h2 id="mt">${t('Export')} ${fmt.toUpperCase()} · ${t(GPS[gp])}</h2><p class="small muted">${L('Same calculation as the screen. Aggregates only, no names or phone numbers. Downloads are blocked in this preview, so copy the file instead.','स्क्रीनसारखीच गणना. फक्त बेरीज, नावे किंवा फोन नाहीत. या पूर्वावलोकनात डाउनलोड बंद आहे, म्हणून कॉपी करा.')}</p><pre id="exTxt">${esc(txt)}</pre><div class="row"><button class="btn gold" data-a="copy">${t('Copy')}</button><button class="btn alt" data-a="close">${t('Close')}</button></div>`);save()}
@@ -508,10 +515,10 @@ async function exportData(fmt){const gp=USERS[S.user].gps[0];const txt=(await se
 /* ---------- S09 admin ---------- */
 function V_admin(){
  return `<div class="hero"><div><span class="kicker">${t('Admin')}</span><h1>${S.feeds.PUN.st==='delayed'?L('Pune feed missed its update window','पुणे स्रोताची अद्यतन वेळ चुकली'):L(`All ${MKS.length} market feeds are fresh`,`सर्व ${dig(MKS.length)} बाजार स्रोत ताजे आहेत`)}</h1><p>${L('Simulated imports. Every sensitive action asks for a reason and lands in the audit history.','नमुना आयात. प्रत्येक संवेदनशील कृतीसाठी कारण लागते व ते लेखापरीक्षण इतिहासात जाते.')}</p></div></div>
- <div class="grid g2" style="margin-bottom:26px">${MKS.map(m=>{const f=S.feeds[m],bs=S.batches.filter(b=>b.m===m);return `<section class="card feed"><div class="fh"><h2>${t(MK[m])}</h2><span class="pill ${f.st}">● ${t(f.st)}</span></div>
+ <div class="grid g2" style="margin-bottom:12px">${few([...MKS].sort((a,b)=>(S.feeds[b].st!=='fresh')-(S.feeds[a].st!=='fresh')||(b==='PUN')-(a==='PUN')),'fd',6).map(m=>{const f=S.feeds[m],bs=S.batches.filter(b=>b.m===m);return `<section class="card feed"><div class="fh"><h2>${t(MK[m])}</h2><span class="pill ${f.st}">● ${t(f.st)}</span></div>
   <dl class="meta"><dt>${L('Last retrieval','शेवटचे आणले')}</dt><dd>${dl(TODAY)} ${dig(f.chk)} IST</dd><dt>${L('Latest trade date','नवीनतम व्यवहार दिनांक')}</dt><dd>${dl(TODAY)}</dd><dt>${L('Accepted / rejected','स्वीकारले / नाकारले')}</dt><dd>${nf(bs.reduce((a,b)=>a+b.acc,0))} / ${nf(bs.reduce((a,b)=>a+b.rej,0))}</dd><dt>${L('Unresolved mappings','न सुटलेल्या जोडण्या')}</dt><dd>${nf(S.quar.filter(q=>q.m===m).length)}</dd></dl>
-  <div class="acts"><button class="btn sm alt" data-a="replayB" data-v="${m}">${L('Replay batch','बॅच पुन्हा')}</button><button class="btn sm alt" data-a="badB" data-v="${m}">${L('Import bad row','चुकीची ओळ आयात')}</button>${m==='PUN'?`<button class="btn sm ico ${f.st==='delayed'?'':'bad'}" data-a="feed" title="${f.st==='delayed'?L('Reconnect feed','स्रोत पुन्हा जोडा'):L('Disconnect feed','स्रोत तोडा')}" aria-label="${f.st==='delayed'?L('Reconnect feed','स्रोत पुन्हा जोडा'):L('Disconnect feed','स्रोत तोडा')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.3 7.2a8 8 0 1 0 11.4 0"/></svg></button>`:''}</div></section>`}).join('')}</div>
- <section class="card" style="margin-bottom:26px"><h2>${t('Import batches')}</h2><div class="scroll"><table class="stack" style="margin-top:10px"><thead><tr><th>${L('Batch','बॅच')}</th><th>${L('Checksum','चेकसम')}</th><th class="r">${L('Accepted','स्वीकारले')}</th><th class="r">${L('Rejected','नाकारले')}</th><th>${L('Time','वेळ')}</th><th>${L('Note','टीप')}</th></tr></thead><tbody>${S.batches.map(b=>`<tr><td><b>${b.id}</b></td><td><code>${b.sum}</code></td><td class="r">${nf(b.acc)}</td><td class="r">${nf(b.rej)}</td><td>${dig(b.t)}</td><td>${b.rej?L(`${b.rej} row quarantined`,`${dig(b.rej)} ओळ वेगळी`):''}</td></tr>`).join('')}</tbody></table></div>
+  <div class="acts"><button class="btn sm alt" data-a="replayB" data-v="${m}">${L('Replay batch','बॅच पुन्हा')}</button><button class="btn sm alt" data-a="badB" data-v="${m}">${L('Import bad row','चुकीची ओळ आयात')}</button>${m==='PUN'?`<button class="btn sm ico ${f.st==='delayed'?'':'bad'}" data-a="feed" title="${f.st==='delayed'?L('Reconnect feed','स्रोत पुन्हा जोडा'):L('Disconnect feed','स्रोत तोडा')}" aria-label="${f.st==='delayed'?L('Reconnect feed','स्रोत पुन्हा जोडा'):L('Disconnect feed','स्रोत तोडा')}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><path d="M12 3v9M6.3 7.2a8 8 0 1 0 11.4 0"/></svg></button>`:''}</div></section>`}).join('')}</div><div style="margin-bottom:26px">${moreBtn('fd',MKS.length,6,['market feeds','बाजार स्रोत'])}</div>
+ <section class="card" style="margin-bottom:26px"><h2>${t('Import batches')}</h2><div class="scroll"><table class="stack" style="margin-top:10px"><thead><tr><th>${L('Batch','बॅच')}</th><th>${L('Checksum','चेकसम')}</th><th class="r">${L('Accepted','स्वीकारले')}</th><th class="r">${L('Rejected','नाकारले')}</th><th>${L('Time','वेळ')}</th><th>${L('Note','टीप')}</th></tr></thead><tbody>${few([...S.batches].sort((a,b)=>(b.rej>0)-(a.rej>0)),'bt8',8).map(b=>`<tr><td><b>${b.id}</b></td><td><code>${b.sum}</code></td><td class="r">${nf(b.acc)}</td><td class="r">${nf(b.rej)}</td><td>${dig(b.t)}</td><td>${b.rej?L(`${b.rej} row quarantined`,`${dig(b.rej)} ओळ वेगळी`):''}</td></tr>`).join('')}</tbody></table></div>${moreBtn('bt8',S.batches.length,8,['batches','बॅच'])}
  ${S.quar.length?`<h3 style="margin-top:18px">${t('Quarantined rows')}</h3><div class="q" style="margin-top:8px">${S.quar.map(q=>`<div class="qi"><span><b>${q.b} · ${L('row','ओळ')} ${q.row}</b> · <code>${q.reason}</code><br><span class="small muted">${esc(q.raw)}</span></span><span class="pill rejected">${L('quarantined','वेगळी ठेवली')}</span></div>`).join('')}</div><p class="small muted">${L('The last good price keeps its original date. A modal price is never invented from min and max.','शेवटचा योग्य भाव त्याच्या मूळ दिनांकासह राहतो. किमान-कमाल वरून सरासरी भाव तयार केला जात नाही.')}</p>`:''}</section>
  <div class="grid g2">
  <section class="card" style="grid-column:1/-1"><h2>${t('Crop and market mapping')}</h2><div class="scroll mapscroll"><table class="stack" style="margin-top:10px"><thead><tr><th>${L('External key','बाह्य की')}</th><th>${t('Crop')}</th><th>${L('Market','बाजार')}</th><th>${t('Unit')}</th><th>${L('Rev','आवृत्ती')}</th></tr></thead><tbody>${[...MKS.flatMap(m=>CROPS.filter(c=>BASE[c][m]).map(c=>[m+':'+PR[c].k+':A',c,m,m==='PUN'&&c==='TO'?'INR/kg → q':'INR/q'])),['PUN:ONION:RED:B','ON','PUN','INR/q'],['LSL:ONION:RED:B','ON','LSL','INR/q']].map(r=>`<tr><td><code>${r[0]}</code></td><td>${pn(r[1])}</td><td>${r[2]}</td><td>${r[3]}</td><td>${dig(1)}</td></tr>`).join('')}</tbody></table></div></section>
@@ -568,7 +575,7 @@ const A={
  draft:()=>{const {e,kg}=sellCheck();if(e.qty){toast(e.qty);return}S.drafts.push({id:'D'+S.nextD++,st:'draft',pr:sf.pr,kg,day:sf.day,exp:sf.day+'T'+sf.exp,ask:norm(sf.ask)?+norm(sf.ask):null,notes:sf.notes,own:owner(),act:S.user,gp:S.gp,key:newKey()});toast(L('Draft saved on this device. It is not public.','मसुदा या उपकरणावर जतन. तो सार्वजनिक नाही.'));save()},
  publish:(v,el)=>publish(el),
  replay:async()=>{if(S.lastPub)S.lastPub.id=(await send('/listings',S.lastPub.body,{key:S.lastPub.key})).data.id;toast(L(`Same idempotency key: original receipt ${S.lastPub?S.lastPub.id:''} returned, no second lot.`,`तीच की: मूळ पावती ${S.lastPub?S.lastPub.id:''} परत, दुसरा लॉट नाही.`))},
- lotf:v=>{S.lotf=v;render(false)},
+ lotf:v=>{S.lotf=v;render(false)},more:v=>{opened[v]=!opened[v];render(false)},
  editLot:v=>{const l=S.lots.find(x=>x.id===v),sold=l.total-l.open;show(`<h2 id="mt">${t('Edit')} ${l.id}</h2><p class="muted">${L('You can raise or lower the total, but not below what is already sold. Changing crop, village or day needs a new listing.','एकूण वाढवू किंवा कमी करू शकता, पण विकलेल्यापेक्षा कमी नाही. पीक, गाव किंवा दिवस बदलायचा असल्यास नवीन नोंद करा.')}</p><label class="f" for="el_q">${L('Total','एकूण')} (${t('q')})<input class="inp num" id="el_q" inputmode="decimal" value="${l.total/100}"></label><div class="err" id="elE"></div><div class="row" style="margin-top:12px"><button class="btn" data-a="saveLot" data-v="${v}">${t('Confirm')}</button><button class="btn alt" data-a="close">${t('Cancel')}</button></div>`)},
  saveLot:async v=>{const l=S.lots.find(x=>x.id===v),n=norm($('#el_q').value),sold=l.total-l.open;if(!/^\d+(\.\d{1,4})?$/.test(n)||+n*100<=sold||+n<=0){$('#elE').textContent=L('Enter a positive total above the sold amount.','विकलेल्यापेक्षा जास्त धन एकूण भरा.');return}await patch('/listings/'+v,{action:'resize',quantity:n,unit:'q'},{ver:l.ver});await sync();hide();render(false)},
  wdLot:v=>{const l=S.lots.find(x=>x.id===v),b=bal(l.gp,l.pr,l.day);show(`<h2 id="mt">${t('Withdraw')} ${l.id}?</h2><p>${qq(l.open)} ${pn(l.pr)} ${L('will leave the village board.','गावाच्या फलकावरून निघेल.')}</p><div class="banner warn">${t('Supply')} ${nf(b.s)} → ${nf(b.s-l.open/100)} ${t('q')}</div><label class="f" for="wd_r">${t('Reason')}<input class="inp" id="wd_r" value="${L('Keeping for storage','साठवणुकीसाठी ठेवत आहे')}"></label><div class="row" style="margin-top:12px"><button class="btn bad" data-a="wdOk" data-v="${v}">${t('Withdraw')}</button><button class="btn alt" data-a="close">${t('Cancel')}</button></div>`)},

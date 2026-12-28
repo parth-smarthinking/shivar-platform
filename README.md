@@ -80,7 +80,7 @@ apps/api      NestJS API
   src/modules public (prices, summary), auth, portal (web read models), trade (listings, requests, offers, compare, sales), staff (GP, admin)
 apps/web      Next.js app
   src/app     page, layout and the design's stylesheet
-  src/market  portal.js (screens), motion.js (3D tilt), shell.ts (page frame), api.js (API client)
+  src/market  portal.js (screens), shell.ts (page frame), api.js (API client)
 scripts/smoke.mjs  end-to-end BRD demo check
 ```
 

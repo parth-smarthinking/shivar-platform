@@ -1,10 +1,10 @@
 import type { Metadata, Viewport } from 'next';
-import { Noto_Sans, Noto_Sans_Devanagari } from 'next/font/google';
+import { Noto_Sans_Devanagari, Plus_Jakarta_Sans } from 'next/font/google';
 import './globals.css';
 
 // Downloaded at build time and served with the app, so text looks right without internet
-const latin = Noto_Sans({ subsets: ['latin', 'latin-ext'], weight: ['400', '600', '700'], variable: '--f-latin', display: 'swap' });
-const deva = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '600', '700'], variable: '--f-deva', display: 'swap' });
+const latin = Plus_Jakarta_Sans({ subsets: ['latin', 'latin-ext'], weight: ['400', '500', '600', '700'], variable: '--f-latin', display: 'swap' });
+const deva = Noto_Sans_Devanagari({ subsets: ['devanagari'], weight: ['400', '500', '600', '700'], variable: '--f-deva', display: 'swap' });
 
 export const metadata: Metadata = {
   title: 'Village markets demo',

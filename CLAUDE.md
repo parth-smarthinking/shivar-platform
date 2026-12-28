@@ -1,6 +1,6 @@
 # Village markets: handoff
 
-Read this first when you continue this project in a new session or from another account. `README.md` has the business rules and full run instructions. Last updated 16 December 2026.
+Read this first when you continue this project in a new session or from another account. `README.md` has the business rules and full run instructions. Last updated 28 December 2026.
 
 ## Standing rule: keep this file and GitHub up to date
 
@@ -17,8 +17,8 @@ A bilingual (Marathi first, English) village market portal for Maharashtra, buil
 
 - `apps/web`: Next.js 16, port 3000. One page. React only hosts the frame; the screens are drawn by plain JavaScript.
   - `src/market/portal.js`: every screen, all copy, all actions, and the "server data" section
-  - `src/market/api.js`: API client and error messages. `motion.js`: card tilt. `shell.ts`: page frame
-  - `src/app/globals.css`: the design's stylesheet, with later adjustments at the end of the file
+  - `src/market/api.js`: API client and error messages. `shell.ts`: page frame
+  - `src/app/globals.css`: the design's stylesheet (flat sage design, light and dark values in `light-dark()`)
 - `apps/api`: NestJS 12, Prisma 7, SQLite, port 4000. Swagger at `/api/docs`
   - `src/modules/portal.controller.ts`: the two reads the web app uses (`/portal/prices`, `/portal/state`), scoped by role
   - `src/common/catalogue.ts`: villages, markets, crops, base rates, farming notes, buyers
@@ -49,11 +49,11 @@ Build: `cd apps/mobile && npm install && npm run apk`. Needs JDK 21 and the Andr
 
 ## Design rules set by the owner
 
-1. `docs/design/original-design.html` is the approved UI and behaviour. Do not redesign, restyle or rewrite screens unless asked. An earlier rebuild that changed the look was rejected.
-2. Buttons: 12px radius, modern light glass (even tint, thin bright rim). No glossy gradients, dark outlines or pill shapes.
+1. The approved UI is the calm sage design in `portal.js` and `globals.css`, as shown in the EOI demo video of 17 December 2026. `docs/design/original-design.html` is the earlier glass and 3D look, kept for reference only. Do not redesign, restyle or rewrite screens unless asked. An earlier rebuild that changed the look was rejected.
+2. Flat surfaces with thin rules and solid buttons. No glass, 3D charts, glossy gradients or dark outlines.
 3. Card buttons: one row of equal-width buttons at the bottom of the card, above a thin divider. Never stacked.
-4. Sign-in profiles: the hovered card zooms in. No spinning or tilting.
-5. The white glow that follows the cursor stays small and soft (150px).
+4. No spinning or tilting cards.
+5. Long lists show the first few records with a "Show all" button. Buyer requests, lots and quotes are newest first, so a new record is never hidden.
 6. Forms: same label style, same 50px control height, aligned rows, themed file and time fields.
 7. Dropdowns keep their arrow on hover and focus.
 8. Dialogs must not let the page show through.
@@ -61,7 +61,7 @@ Build: `cd apps/mobile && npm install && npm run apk`. Needs JDK 21 and the Andr
 
 ## Things that will catch you out
 
-- In CSS write `-webkit-backdrop-filter` before `backdrop-filter`. The build keeps only the last of the pair, and the wrong order silently removes all glass blur.
+- In CSS write `-webkit-backdrop-filter` before `backdrop-filter`. The build keeps only the last of the pair, and the wrong order silently removes the blur behind the top bar and dialogs.
 - Visitors must never receive private records. The public balance card hides average asking and sale prices when there are too few records.
 - Buyers never receive the farmer behind a lot, or another buyer's quotes.
 - The demo clock is fixed at 15 Dec 2026, 10:00 IST, in both `portal.js` (`NOW`, `TODAY`) and `apps/api/.env` (`DEMO_NOW`).
@@ -91,6 +91,7 @@ Nothing here has been started.
 
 Newest first.
 
+- 28 Dec 2026: applied the calm sage design from the demo video to the web app: flat charts, Plus Jakarta Sans, shorter lists with "Show all", newest records first. Removed the 3D motion script. API and business rules unchanged.
 - 16 Dec 2026: everything now lives on `main` of the new shivar-platform repository. Extra branches removed.
 - 16 Dec 2026: the Android app became standalone: demo data and rules run on the phone. Fonts are now bundled instead of loaded from Google. APK still not built, waiting for approval to install the Android tools.
 - 16 Dec 2026: added the Capacitor Android project with app icon, splash and server address screen. The APK itself is not built yet: the Mac had no JDK or Android SDK.
