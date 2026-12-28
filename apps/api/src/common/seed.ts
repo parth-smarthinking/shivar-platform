@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { BASE, BUYERS, CROP_ROWS, FARMING, FIRST, LAST, MARKET_ROWS, VILLAGE_ROWS } from './catalogue.js';
 import { MARKETS, addDays, homeMarket, endOfDay, istTime, sha } from './core.js';
 import type { Prisma, PrismaClient } from '../generated/prisma/client.js';
@@ -134,7 +135,7 @@ export async function seed(db: PrismaClient, today = DEMO_DAY) {
     }
     await tx.village.createMany({ data: VILLAGE_ROWS.map((x) => ({ code: x.code, nameEn: x.en, nameMr: x.mr, taluka: x.taluka, district: x.district, eligibleFarmers: x.eligible, registeredFarmers: x.registered })) });
     await tx.market.createMany({ data: MARKET_ROWS.map(([code, nameEn, nameMr, district]) => ({ code, nameEn, nameMr, district })) });
-    await tx.villageMarket.createMany({ data: VILLAGE_ROWS.flatMap((x) => MARKETS.map((m) => ({ villageCode: x.code, marketCode: m, isBenchmark: m === x.home }))) });
+    for (const batch of chunks(VILLAGE_ROWS.flatMap((x) => MARKETS.map((m) => ({ villageCode: x.code, marketCode: m, isBenchmark: m === x.home }))))) await tx.villageMarket.createMany({ data: batch });
     await tx.product.createMany({ data: [
       ...CROP_ROWS.map(([code, cropEn, cropMr, variety, color]) => ({ code, crop: code, cropEn, cropMr, variety, grade: 'A', color })),
       { code: 'ONB', crop: 'ON', cropEn: 'Red onion', cropMr: 'लाल कांदा', variety: 'Red', grade: 'B', color: '#C8285F' },
@@ -142,16 +143,14 @@ export async function seed(db: PrismaClient, today = DEMO_DAY) {
 
     const ids: Record<string, string> = {};
     const t0 = istTime(today, '08:00').getTime();
-    for (const u of USERS) {
-      const row = await tx.user.create({ data: { code: u.code, nameEn: u.nameEn, nameMr: u.nameMr, phoneMasked: u.mask, phoneLookup: sha(u.phone), color: u.color } });
-      ids[u.code] = row.id;
-      // Grants keep their listed order; the oldest one is the role a person signs in with.
-      await tx.membership.createMany({ data: u.grants.map((g, i) => ({ userId: row.id, role: g[0], villageCode: g[1], state: g[2] ?? 'active', createdAt: new Date(t0 + i * 1000) })) });
-    }
+    for (const u of USERS) ids[u.code] = randomUUID();
+    await tx.user.createMany({ data: USERS.map((u) => ({ id: ids[u.code], code: u.code, nameEn: u.nameEn, nameMr: u.nameMr, phoneMasked: u.mask, phoneLookup: sha(u.phone), color: u.color })) });
+    // Grants keep their listed order; the oldest one is the role a person signs in with.
+    await tx.membership.createMany({ data: USERS.flatMap((u) => u.grants.map((g, i) => ({ userId: ids[u.code], role: g[0], villageCode: g[1], state: g[2] ?? 'active', createdAt: new Date(t0 + i * 1000) }))) });
 
     const prices = generatePrices(today);
     const checked = Object.fromEntries(FEEDS.map(([m, at]) => [m, istTime(today, at)]));
-    await tx.priceObservation.createMany({ data: prices.map((p) => ({ ...p, fetchedAt: checked[p.marketCode], batchId: `${p.marketCode}-1215` })) });
+    for (const batch of chunks(prices)) await tx.priceObservation.createMany({ data: batch.map((p) => ({ ...p, fetchedAt: checked[p.marketCode], batchId: `${p.marketCode}-1215` })) });
     await tx.feed.createMany({ data: FEEDS.map(([m]) => ({ marketCode: m, status: 'fresh', checkedAt: checked[m] })) });
     const accepted = (m: string) => prices.filter((p) => p.marketCode === m && p.tradeDate === today && p.modalPaise).length;
     await tx.importBatch.createMany({ data: FEEDS.map(([m, , sum]) => ({ id: `${m}-1215`, marketCode: m, checksum: sum, state: 'published', accepted: accepted(m), rejected: 0, rows: '[]', receivedAt: checked[m] })) });
