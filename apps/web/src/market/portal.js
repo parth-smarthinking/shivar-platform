@@ -40,6 +40,8 @@ const dig=s=>S.lang==='mr'?String(s).replace(/[0-9]/g,d=>DV[d]):String(s);
 const nf=(n,md=2)=>dig(new Intl.NumberFormat('en-IN',{maximumFractionDigits:md}).format(n));
 const rs=n=>n==null?'—':'₹'+nf(n);
 const qq=kg=>nf(kg/100,4)+' '+t('q');
+/* 1.1 q is 110 kg, not 110.00000000000001: compare rounded, or a full lot is refused */
+const kgOf=q=>Math.round(+q*1e4)/100;
 const norm=s=>String(s??'').replace(/[०-९]/g,d=>DV.indexOf(d)).replace(/,/g,'').trim();
 const MON={en:['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],mr:['जाने','फेब्रु','मार्च','एप्रि','मे','जून','जुलै','ऑग','सप्टें','ऑक्टो','नोव्हें','डिसें']};
 const WD={en:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'],mr:['रवि','सोम','मंगळ','बुध','गुरु','शुक्र','शनि']};
@@ -92,7 +94,7 @@ const defaults=()=>({lang:'mr',gp:'PIM',crop:'ON',grade:'A',date:TODAY,range:7,t
 const LISTS=['lots','reqs','quotes','sales','apps','flags','batches','quar','grants','audit'];
 const blank=()=>Object.assign({user:null,role:'visitor',assist:null,bal:{},act:{},feeds:{},cov:{n:null,d:null},buyers:0},Object.fromEntries(LISTS.map(k=>[k,[]])));
 const KEEP=Object.keys(defaults());
-const fill=o=>{const u=defaults();for(const k of KEEP)if(o&&o[k]!==undefined)u[k]=o[k];return Object.assign(u,blank())};
+const fill=o=>{const u=defaults();for(const k of KEEP)if(o&&o[k]!==undefined&&(u[k]===null||(o[k]!==null&&typeof o[k]===typeof u[k]&&Array.isArray(o[k])===Array.isArray(u[k]))))u[k]=o[k];return Object.assign(u,blank())};
 try{S=fill(JSON.parse(localStorage.getItem(KEY)))}catch(e){S=fill()}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(Object.fromEntries([...KEEP,'justKey'].map(k=>[k,S[k]]))))}catch(e){}};
 
@@ -107,6 +109,8 @@ async function sync(){const {data:d}=await api('/portal/state');setCsrf(d.csrf);
  lastSync=Date.now()}
 const send=(path,body,o={})=>api(path,{method:'POST',body,...o});
 const patch=(path,body,o={})=>api(path,{method:'PATCH',body,...o});
+/* Another tab may have changed who is signed in. Signing in, signing out and reset do not depend on who that is, so refresh and send again. */
+const sendFresh=async(path,body)=>{try{return await send(path,body)}catch(e){if(e.code!=='CSRF')throw e;await sync();return send(path,body)}};
 const errText=e=>L(...(ERR[e.code]||FALLBACK));
 const inFlight=new Set();
 async function run(id,fn){if(inFlight.has(id))return;inFlight.add(id);
@@ -220,7 +224,7 @@ function V_markets(){
  const myLots=S.role==='farmer'?S.lots.filter(l=>l.own===S.user).map(l=>l.id):[];
  const oq=S.quotes.find(x=>myLots.includes(x.lot)&&x.st==='open'&&x.exp>NOW);
  let offer='';
- if(oq){const q=oq.kg/100,gross=Math.round(q*oq.rate*100)/100,cs=norm(S.costs[oq.id]??''),net=cs===''||isNaN(+cs)?null:gross-+cs;
+ if(oq){const q=oq.kg/100,gross=Math.round(q*oq.rate*100)/100,cs=norm(S.costs[oq.id]??''),net=cs===''||!(+cs>=0)?null:gross-+cs;
   offer=`<section class="offer"><div class="og"><span class="t">${t('My offer')}</span><span class="n">${oq.terms==='farm'?t('Farm pickup'):t('Delivered to market')} ${L('for','साठी')} ${qq(oq.kg)}</span>
   <span class="r num">${rs(oq.rate)} / ${t('q')}</span><span class="n num">${net==null?`${rs(gross)} ${L('gross · enter costs to estimate','एकूण · अंदाजासाठी खर्च भरा')}`:`${rs(net)} ${L('estimated after costs','खर्चानंतर अंदाजे')}`}</span>
   <span class="muted" style="grid-column:1/-1">${L(`Valid until ${tm(oq.exp)} IST.`,`${tm(oq.exp)} IST पर्यंत वैध.`)} ${oq.terms==='farm'?L('Buyer covers collection.','उचल खरेदीदार करेल.'):''} ${L('No sale recorded.','विक्री नोंदलेली नाही.')}</span></div>
@@ -335,6 +339,7 @@ let sf={pr:'ON',qty:'12',unit:'q',day:TODAY,exp:'23:59',ask:'',notes:'',photo:''
 function sellCheck(){const e={};const raw=norm(sf.qty);
  if(raw===''){e.qty=L('Enter a quantity.','प्रमाण भरा.')}else if(!/^\d+(\.\d+)?$/.test(raw))e.qty=L('Use digits only, for example 12 or 12.5.','फक्त अंक वापरा, उदा. १२ किंवा १२.५.');
  else{const v=+raw,dp=(raw.split('.')[1]||'').length;if(v<=0)e.qty=L('Quantity must be more than zero.','प्रमाण शून्यापेक्षा जास्त हवे.');else if(sf.unit==='q'&&dp>4)e.qty=L('Up to 4 decimals in quintals.','क्विंटलमध्ये जास्तीत जास्त ४ दशांश.');else if(sf.unit==='kg'&&dp>2)e.qty=L('Up to 2 decimals in kg.','किलोमध्ये जास्तीत जास्त २ दशांश.');else if((sf.unit==='q'?v*100:v)>50000)e.qty=L('The village limit is 500 q per listing.','गावाची मर्यादा प्रति नोंद ५०० क्विंटल.');}
+ if(!sf.exp)e.exp=L('Enter a valid expiry time.','योग्य मुदत वेळ भरा.');else if(sf.day+'T'+sf.exp<=NOW)e.exp=L('Expiry must be later than now.','मुदत आत्तानंतरची हवी.');
  const a=norm(sf.ask);if(a!==''&&!(/^\d+(\.\d{1,2})?$/.test(a)&&+a>0))e.ask=L('Enter a positive rate with at most 2 decimals, or leave it blank.','धन दर (२ दशांश पर्यंत) भरा किंवा रिकामे ठेवा.');
  if(/(\d[\s-]?){8,}|@/.test(norm(sf.notes)))e.notes=L('Remove phone numbers or emails from public notes.','सार्वजनिक टीपेतून फोन नंबर किंवा ईमेल काढा.');
  if(sf.notes.length>250)e.notes=L('Keep notes under 250 characters.','टीप २५० अक्षरांच्या आत ठेवा.');
@@ -346,7 +351,7 @@ function V_sell(){
   <label class="f" for="s_pr">${t('Crop')} · ${t('Grade')} A<select class="inp" id="s_pr" data-s="pr">${CROPS.map(k=>`<option value="${k}" ${sf.pr===k?'selected':''}>${pn(k)} · ${t('Grade')} A</option>`).join('')}</select></label>
   <div class="f"><label for="s_qty">${t('Quantity')}</label><div class="uq"><input class="inp num" id="s_qty" data-s="qty" inputmode="decimal" value="${esc(sf.qty)}" aria-invalid="${!!e.qty}" aria-describedby="e_qty"><select class="inp" data-s="unit" aria-label="${t('Unit')}"><option value="q" ${sf.unit==='q'?'selected':''}>${t('q')}</option><option value="kg" ${sf.unit==='kg'?'selected':''}>${t('kg')}</option></select></div><div class="err" id="e_qty">${e.qty||''}</div><div class="small muted" id="conv">${kg?`= ${nf(kg)} ${t('kg')} · ${qq(kg)}`:''}</div></div>
   <label class="f" for="s_day">${t('Available day')}<select class="inp" id="s_day" data-s="day"><option value="${TODAY}" ${sf.day===TODAY?'selected':''}>${t('Today')} · ${dl(TODAY)}</option><option value="${addD(TODAY,1)}" ${sf.day!==TODAY?'selected':''}>${t('Tomorrow')} · ${dl(addD(TODAY,1))}</option></select></label>
-  <label class="f" for="s_exp">${t('Expiry time')} (IST)<input class="inp" type="time" id="s_exp" data-s="exp" value="${esc(sf.exp)}"></label>
+  <label class="f" for="s_exp">${t('Expiry time')} (IST)<input class="inp" type="time" id="s_exp" data-s="exp" value="${esc(sf.exp)}" aria-invalid="${!!e.exp}" aria-describedby="e_exp"><div class="err" id="e_exp">${e.exp||''}</div></label>
   <div class="f"><label for="s_ask">${t('Asking price (optional)')} · ₹/${t('q')}</label><input class="inp num" id="s_ask" data-s="ask" inputmode="decimal" value="${esc(sf.ask)}" aria-invalid="${!!e.ask}" aria-describedby="e_ask"><div class="err" id="e_ask">${e.ask||''}</div></div>
   <div class="f"><label for="s_photo">${t('Photo (optional)')}</label><div class="inp filebox"><span class="fb">${L('Choose photo','फोटो निवडा')}</span><span class="fn" id="s_fn">${L('No photo','फोटो नाही')}</span><input type="file" accept="image/*" id="s_photo"></div><span class="small muted">${L('Stays private until scanned.','स्कॅन होईपर्यंत खाजगी.')}</span></div>
  </div>
@@ -360,7 +365,7 @@ function V_sell(){
 function impact(kg,b){return `<span class="muted small">${L('What the village board will show','गावाच्या फलकावर काय दिसेल')}</span><h3 style="margin:6px 0 12px">${pn(sf.pr)} · ${t(GPS[S.gp])}</h3>
  <div class="row" style="gap:18px;align-items:flex-end"><div style="color:var(--sup)"><div class="small">${t('Supply')}</div><span class="mid num">${nf(b.s)}</span> → <span class="big num">${nf(b.s+kg/100)}</span> ${t('q')}</div><div style="color:var(--dem)"><div class="small">${t('Demand')}</div><span class="mid num">${nf(b.d)}</span> ${t('q')}</div></div>
  <p class="small" style="margin-top:10px">${L('Demand does not change when you list. Only a confirmed sale changes the sold volume.','तुम्ही नोंद केल्याने मागणी बदलत नाही. फक्त निश्चित विक्रीने विक्री प्रमाण बदलते.')}</p>`}
-function sellUpdate(){const {e,kg}=sellCheck();for(const k of['qty','ask','notes']){const el=$('#e_'+k);if(el)el.textContent=e[k]||'';const inp=$('#s_'+k);inp&&inp.setAttribute('aria-invalid',!!e[k])}
+function sellUpdate(){const {e,kg}=sellCheck();for(const k of['qty','exp','ask','notes']){const el=$('#e_'+k);if(el)el.textContent=e[k]||'';const inp=$('#s_'+k);inp&&inp.setAttribute('aria-invalid',!!e[k])}
  $('#conv').textContent=kg?`= ${nf(kg)} ${t('kg')} · ${qq(kg)}`:'';$('#nc').textContent=dig(sf.notes.length)+'/'+dig(250);$('#impact').innerHTML=impact(kg,bal(S.gp,sf.pr,sf.day))}
 function reviewSell(){pubKey=newKey();const {e,kg}=sellCheck();if(Object.keys(e).length){toast(L('Please fix the highlighted fields.','चिन्हांकित माहिती दुरुस्त करा.'));sellUpdate();const f=$('[aria-invalid=true]');f&&f.focus();return}
  const o=owner(),b=bal(S.gp,sf.pr,sf.day);
@@ -419,7 +424,7 @@ function quoteForm(id){quoteKey=newKey();const l=S.lots.find(x=>x.id===id),rs_=S
  <form id="qF" novalidate><div class="fgrid">
  <label class="f" for="q_r">${L('Linked request','जोडलेली मागणी')}<select class="inp" id="q_r">${rs_.map(r=>`<option value="${r.id}">${r.id} · ${qq(r.open)} · ${t('Expires')} ${tm(r.exp)}</option>`).join('')}</select></label>
  <label class="f" for="q_rate">${t('Rate')} ₹/${t('q')}<input class="inp num" id="q_rate" inputmode="decimal" value="2300"></label>
- <label class="f" for="q_kg">${t('Quantity')} (${t('q')})<input class="inp num" id="q_kg" inputmode="decimal" value="${nf(Math.min(l.open,r0?r0.open:0)/100).replace(/[^\d.०-९]/g,'')}"></label>
+ <label class="f" for="q_kg">${t('Quantity')} (${t('q')})<input class="inp num" id="q_kg" inputmode="decimal" value="${nf(Math.min(l.open,r0?r0.open:0)/100,4).replace(/[^\d.०-९]/g,'')}"></label>
  <label class="f" for="q_terms">${t('Pickup')}<select class="inp" id="q_terms"><option value="farm">${t('Farm pickup')}</option><option value="market">${t('Delivered to market')}</option></select></label>
  <label class="f" for="q_exp">${t('Expires')} (IST)<input class="inp" type="time" id="q_exp" value="16:00"></label></div>
  <div class="err" id="qE" role="alert" style="margin-top:10px"></div>
@@ -429,7 +434,7 @@ async function sendQuote(lid){const l=S.lots.find(x=>x.id===lid),r=S.reqs.find(x
  if(!r)err=L('Choose a linked request.','जोडलेली मागणी निवडा.');
  else if(!/^\d+(\.\d{1,2})?$/.test(rate)||+rate<=0)err=L('Rate must be a positive number with up to 2 decimals.','दर धन संख्या (२ दशांश पर्यंत) हवा.');
  else if(!/^\d+(\.\d{1,4})?$/.test(kq)||+kq<=0)err=L('Quantity must be more than zero.','प्रमाण शून्यापेक्षा जास्त हवे.');
- else if(+kq*100>Math.min(l.open,r.open))err=L(`Quantity must fit both open balances (max ${nf(Math.min(l.open,r.open)/100)} q).`,`प्रमाण दोन्ही उघड्या शिल्लकमध्ये बसायला हवे (कमाल ${nf(Math.min(l.open,r.open)/100)} क्विंटल).`);
+ else if(kgOf(kq)>Math.min(l.open,r.open))err=L(`Quantity must fit both open balances (max ${nf(Math.min(l.open,r.open)/100,4)} q).`,`प्रमाण दोन्ही उघड्या शिल्लकमध्ये बसायला हवे (कमाल ${nf(Math.min(l.open,r.open)/100,4)} क्विंटल).`);
  else if(!ex||TODAY+'T'+ex>[l.exp,r.exp].sort()[0]||TODAY+'T'+ex<=NOW)err=L('Expiry must be after now and no later than the lot or request.','मुदत आत्तानंतर आणि लॉट/मागणीपेक्षा आधी हवी.');
  if(err){$('#qE').textContent=err;return}
  let id;try{id=(await send('/offers',{listingId:lid,requestId:r.id,quantity:kq,unit:'q',rate,pickup:$('#q_terms').value==='farm'?'farm_pickup':'delivered',expiresAt:TODAY+'T'+ex+':00+05:30'},{key:quoteKey})).data.id}
@@ -443,7 +448,7 @@ function cmpMk(c,gp){const ms=mkFor(c).filter(m=>ref(c,m)).sort((a,b)=>ref(c,b)-
 function cmpBlock(qt){const l=S.lots.find(x=>x.id===qt.lot),q=qt.kg/100;
  const rows=[...cmpMk(l.pr,l.gp).map(m=>({k:m,lab:L(mkShort(m)+' reference',mkShort(m)+' संदर्भ'),sub:t('Delivered to market'),rate:ref(l.pr,m)})),{k:qt.id,lab:(qt.terms==='farm'?t('Farm pickup'):t('Delivered to market'))+' · '+L('quote','दर'),sub:esc(un(qt.by))+' · '+qt.id,rate:qt.rate,quote:1}];
  if(S.costs[qt.id]===undefined)S.costs[qt.id]='';
- for(const r of rows){r.gross=Math.round(q*r.rate*100)/100;const c=norm(S.costs[r.k]);r.cost=c===''||isNaN(+c)?null:+c;r.net=r.cost==null?null:Math.round((r.gross-r.cost)*100)/100}
+ for(const r of rows){r.gross=Math.round(q*r.rate*100)/100;const c=norm(S.costs[r.k]);r.cost=c===''||!(+c>=0)?null:+c;r.net=r.cost==null?null:Math.round((r.gross-r.cost)*100)/100}
  const ok=rows.every(r=>r.net!=null),best=ok?rows.reduce((a,b)=>b.net>a.net?b:a):null,mx=Math.max(...rows.map(r=>r.gross));
  const hiRef=rows.filter(r=>!r.quote).reduce((a,b)=>b.rate>a.rate?b:a);
  let msg=L('Enter every seller cost, including zero, to rank the options.','पर्याय क्रमाने लावण्यासाठी प्रत्येक खर्च (शून्यसह) भरा.');
@@ -464,9 +469,9 @@ function V_offers(){
  return `<div class="hero"><div><span class="kicker">${t('Buyer quotes')}</span><h1>${open.length?L(`${open.length} private quote${open.length>1?'s':''} waiting for you`,`${dig(open.length)} खाजगी दर तुमची वाट पाहत आहेत`):L('No open quotes yet','अजून उघडे दर नाहीत')}</h1><p>${L('Only you and the buyer see these terms. Declining closes the quote only.','या अटी फक्त तुम्हाला व खरेदीदाराला दिसतात. नाकारल्याने फक्त तो दर बंद होतो.')}</p></div></div>
  ${qs.length?`<div class="q">${few(openFirst(qs),'fq',8).map(x=>{const l=S.lots.find(y=>y.id===x.lot);const st=x.st==='open'&&x.exp<=NOW?'expired':x.st;const live_=st==='open';return `<div class="qi" style="${cur&&cur.id===x.id?'outline:2px solid var(--pri);outline-offset:2px':''}"><span><b>${x.id}</b> · ${pn(l.pr)} · ${l.id}<br><span class="small muted">${esc(un(x.by))} · ${qq(x.kg)} × ${rs(x.rate)} · ${x.terms==='farm'?t('Farm pickup'):t('Delivered to market')} · ${t('Expires')} ${tm(x.exp)} IST</span></span><span class="row"><span class="pill ${st}">${t(st)}</span>${live_?`<button class="btn sm alt" data-a="cmpQ" data-v="${x.id}">${L('Compare','तुलना')}</button><button class="btn sm alt" data-a="decline" data-v="${x.id}">${t('Decline')}</button><button class="btn sm" data-a="sale" data-v="${x.id}" ${S.offline?'disabled':''}>${t('Record sale')}</button>`:''}</span></div>`}).join('')}</div><div style="margin-bottom:26px">${moreBtn('fq',qs.length,8,['quotes','दर'])}</div>`:`<div class="empty" style="margin-bottom:26px"><b>${t('No matching records')}</b>${L('When a buyer quotes on your lot it appears here. Try signing in as buyer B01 and quoting on your lot.','खरेदीदाराने दर दिल्यास तो इथे दिसेल. B01 खरेदीदार म्हणून साइन इन करून तुमच्या लॉटवर दर देऊन पहा.')}</div>`}
  ${cur?`<section class="card" id="cmpCard">${cmpBlock(cur)}</section>`:''}`}
-function saleForm(qid){saleKey=newKey();const qt=S.quotes.find(x=>x.id===qid),l=S.lots.find(x=>x.id===qt.lot);
+function saleForm(qid){saleKey=newKey();const qt=S.quotes.find(x=>x.id===qid),l=S.lots.find(x=>x.id===qt.lot),r=S.reqs.find(x=>x.id===qt.req);
  show(`<h2 id="mt">${t('Record sale')} · ${qt.id}</h2><p class="muted">${L('Record only after the goods are sold. Confirm once.','माल विकल्यानंतरच नोंदवा. एकदाच खात्री करा.')}</p>
- <form id="saleF" novalidate data-v="${qid}"><div class="fgrid"><label class="f" for="x_q">${L('Actual quantity','प्रत्यक्ष प्रमाण')} (${t('q')})<input class="inp num" id="x_q" inputmode="decimal" value="${dig(5)}"></label>
+ <form id="saleF" novalidate data-v="${qid}"><div class="fgrid"><label class="f" for="x_q">${L('Actual quantity','प्रत्यक्ष प्रमाण')} (${t('q')})<input class="inp num" id="x_q" inputmode="decimal" value="${dig(Math.min(500,qt.kg,l.open,r?r.open:qt.kg)/100)}"></label>
  <label class="f" for="x_r">${L('Realised rate','मिळालेला दर')} ₹/${t('q')}<input class="inp num" id="x_r" inputmode="decimal" value="${qt.rate}"></label>
  <label class="f">${t('Date')}<input class="inp" value="${dl(TODAY)} ${dig(2026)}" disabled></label></div>
  <div class="err" id="xE" role="alert"></div><div class="banner info small" id="xPrev" style="margin-top:12px"></div>
@@ -476,10 +481,10 @@ function salePrev(qid){const qt=S.quotes.find(x=>x.id===qid),l=S.lots.find(x=>x.
 async function confirmSale(qid,btn){const qt=S.quotes.find(x=>x.id===qid),l=S.lots.find(x=>x.id===qt.lot),r=S.reqs.find(x=>x.id===qt.req);const v=norm($('#x_q').value),rate=norm($('#x_r').value);let err='';
  if(qt.st!=='open'){const s=S.sales.find(x=>x.q===qid);err=s?L(`Already recorded. Original receipt ${s.id} returned.`,`आधीच नोंदवले. मूळ पावती ${s.id}.`):L('This quote is closed.','हा दर बंद आहे.')}
  else if(!/^\d+(\.\d{1,4})?$/.test(v)||+v<=0)err=L('Quantity must be more than zero.','प्रमाण शून्यापेक्षा जास्त हवे.');
- else if(+v*100>Math.min(qt.kg,l.open,r.open))err=L(`Cannot exceed the quoted ${nf(qt.kg/100)} q or open balances.`,`दिलेल्या ${nf(qt.kg/100)} क्विंटल किंवा उघड्या शिल्लकपेक्षा जास्त नाही.`);
+ else if(kgOf(v)>Math.min(qt.kg,l.open,r.open))err=L(`Cannot exceed the quoted ${nf(qt.kg/100)} q or open balances.`,`दिलेल्या ${nf(qt.kg/100)} क्विंटल किंवा उघड्या शिल्लकपेक्षा जास्त नाही.`);
  else if(!/^\d+(\.\d{1,2})?$/.test(rate)||+rate<=0)err=L('Enter the realised rate.','मिळालेला दर भरा.');
  if(err){$('#xE').textContent=err;return}
- btn.disabled=true;const kg=Math.round(+v*100),pv=bal(l.gp,l.pr,l.day);
+ btn.disabled=true;const kg=kgOf(v),pv=bal(l.gp,l.pr,l.day);
  const req={key:saleKey,body:{offerId:qid,quantity:v,unit:'q',rate}};
  let id;try{id=(await send('/sales',req.body,{key:req.key})).data.id}catch(e){btn.disabled=false;if(e.status===401)throw e;$('#xE').textContent=errText(e);saleKey=newKey();return}
  await sync();S.prev[l.gp+l.pr+l.day]={d:pv.d,s:pv.s};S.lastSale={id,...req};
@@ -495,8 +500,8 @@ function gpRows(gp){return CROPS.filter(c=>{const b=bal(gp,c,TODAY);return b.d||
 const canDecide=a=>a.st==='pending'&&a.by!==S.user;
 function V_gp(){const gp=USERS[S.user].gps[0],rows=gpRows(gp),cov=S.cov;
  const sold=rows.reduce((a,r)=>a+r.sold,0),appsP=S.apps.filter(a=>a.st==='pending');
- const real=rows.filter(r=>r.real&&r.modal),late=MKS.filter(m=>fresh(m)!=='fresh');
- return `<div class="hero"><div><span class="kicker">${t('GP desk')} · ${t(GPS[gp])}</span><h1>${L(`${t(GPS[gp])} today: ${nf(rows[0].s)} q onion listed against ${nf(rows[0].d)} q wanted`,`${t(GPS[gp])} आज: ${nf(rows[0].d)} क्विंटल कांद्याच्या मागणीसमोर ${nf(rows[0].s)} क्विंटल नोंद`)}</h1><p>${L('Scope','व्याप्ती')}: ${t(GPS[gp])} ${L('only','फक्त')} · ${dl(addD(TODAY,-6))}–${dl(TODAY)} · ${L('last refresh','शेवटचे अद्यतन')} ${dig('10:00')} IST · ${L('portal coverage only','फक्त पोर्टल व्याप्ती')}</p></div><div class="row"><button class="btn gold" data-a="export" data-v="json">${t('Export')} JSON</button><button class="btn alt" data-a="export" data-v="csv">CSV</button></div></div>
+ const on=rows.find(r=>r.c==='ON')||{s:0,d:0},real=rows.filter(r=>r.real&&r.modal),late=MKS.filter(m=>fresh(m)!=='fresh');
+ return `<div class="hero"><div><span class="kicker">${t('GP desk')} · ${t(GPS[gp])}</span><h1>${L(`${t(GPS[gp])} today: ${nf(on.s)} q onion listed against ${nf(on.d)} q wanted`,`${t(GPS[gp])} आज: ${nf(on.d)} क्विंटल कांद्याच्या मागणीसमोर ${nf(on.s)} क्विंटल नोंद`)}</h1><p>${L('Scope','व्याप्ती')}: ${t(GPS[gp])} ${L('only','फक्त')} · ${dl(addD(TODAY,-6))}–${dl(TODAY)} · ${L('last refresh','शेवटचे अद्यतन')} ${dig('10:00')} IST · ${L('portal coverage only','फक्त पोर्टल व्याप्ती')}</p></div><div class="row"><button class="btn gold" data-a="export" data-v="json">${t('Export')} JSON</button><button class="btn alt" data-a="export" data-v="csv">CSV</button></div></div>
  <div class="grid g3 kpi" style="margin-bottom:26px">
   <div class="card"><span class="muted small">${t('Registration coverage')}</span><div class="big num">${cov.d?nf(Math.round(cov.n/cov.d*1000)/10)+'%':nf(cov.n)}</div><span class="small">${cov.d?`${nf(cov.n)} / ${nf(cov.d)} ${L('eligible farmers','पात्र शेतकरी')}`:L('registered · coverage unavailable (no approved eligible count)','नोंदणीकृत · व्याप्ती उपलब्ध नाही')}</span></div>
   <div class="card"><span class="muted small">${t('Registered buyers')}</span><div class="big num">${nf(S.buyers)}</div><span class="small">${L('verified','प्रमाणित')} · ${nf(appsP.length)} ${L('pending reported separately','प्रलंबित वेगळे')}</span></div>
@@ -569,22 +574,22 @@ const A={
  theme:()=>{const cur=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');applyTheme(cur==='dark'?'light':'dark');render(false)},
  setTheme:v=>{applyTheme(v);render(false)},
  net:()=>{S.offline=!S.offline;if(!S.offline&&S.drafts.some(d=>d.st==='pending'))toast(L('Back online. Pending drafts are waiting for your review in Account.','पुन्हा ऑनलाइन. प्रलंबित मसुदे खाते विभागात तपासणीसाठी आहेत.'));else toast(S.offline?t('Offline, showing saved data'):t('Online'));render(false)},
- reset:async()=>{await send('/demo/reset');const l=S.lang;S=fill();S.lang=l;await Promise.all([loadPrices(),sync()]);sg={u:null,step:1,err:''};sf={pr:'ON',qty:'12',unit:'q',day:TODAY,exp:'23:59',ask:'',notes:'',photo:''};lastLang='';toast(L('Demo reset to 10:00 IST starting data.','डेमो १०:०० IST च्या सुरुवातीच्या माहितीवर रीसेट.'));location.hash='markets';render()},
+ reset:async()=>{toast(L('Resetting the demo. This takes a few seconds…','डेमो रीसेट होत आहे. काही सेकंद लागतील…'));await sendFresh('/demo/reset');const l=S.lang;S=fill();S.lang=l;await Promise.all([loadPrices(),sync()]);sg={u:null,step:1,err:''};sf={pr:'ON',qty:'12',unit:'q',day:TODAY,exp:'23:59',ask:'',notes:'',photo:''};lastLang='';toast(L('Demo reset to 10:00 IST starting data.','डेमो १०:०० IST च्या सुरुवातीच्या माहितीवर रीसेट.'));location.hash='markets';render()},
  crop:v=>{S.crop=v;render(false)},grade:v=>{S.grade=v;render(false)},range:v=>{S.range=+v;render(false)},tbl:()=>{S.tbl=!S.tbl;render(false)},
  resetF:()=>{S.crop='ON';S.grade='A';S.date=TODAY;render(false)},
  bcrop:v=>{S.bcrop=v;render(false)},bday:v=>{S.bday=v;render(false)},
- pick:v=>{sg={u:v,step:2,err:'',ch:send('/auth/challenges',{user:v})};sg.ch.catch(()=>{});render(false)},sgback:()=>{sg={u:null,step:1,err:''};render(false)},
- signout:async()=>{await send('/auth/logout');S.drafts=S.drafts.filter(d=>d.own!==S.user&&d.act!==S.user);S.cmp=null;S.costs={};S.lastPub=S.lastSale=null;await sync();sg={u:null,step:1,err:''};toast(L('Signed out. Private drafts and screens were cleared from this device.','साइन आउट. खाजगी मसुदे व स्क्रीन या उपकरणावरून काढले.'));location.hash='markets';render()},
+ pick:v=>{sg={u:v,step:2,err:'',ch:sendFresh('/auth/challenges',{user:v})};sg.ch.catch(()=>{});render(false)},sgback:()=>{sg={u:null,step:1,err:''};render(false)},
+ signout:async()=>{try{await sendFresh('/auth/logout')}catch(e){if(e.status!==401)throw e}S.drafts=S.drafts.filter(d=>d.own!==S.user&&d.act!==S.user);S.cmp=null;S.costs={};S.lastPub=S.lastSale=null;await sync();sg={u:null,step:1,err:''};toast(L('Signed out. Private drafts and screens were cleared from this device.','साइन आउट. खाजगी मसुदे व स्क्रीन या उपकरणावरून काढले.'));location.hash='markets';render()},
  signFor:v=>{S.ret=v;location.hash='sign-in'},
  close:()=>hide(),
- draft:()=>{const {e,kg}=sellCheck();if(e.qty){toast(e.qty);return}S.drafts.push({id:'D'+S.nextD++,st:'draft',pr:sf.pr,kg,day:sf.day,exp:sf.day+'T'+sf.exp,ask:norm(sf.ask)?+norm(sf.ask):null,notes:sf.notes,own:owner(),act:S.user,gp:S.gp,key:newKey()});toast(L('Draft saved on this device. It is not public.','मसुदा या उपकरणावर जतन. तो सार्वजनिक नाही.'));save()},
+ draft:()=>{const {e,kg}=sellCheck();const bad=Object.values(e)[0];if(bad){sellUpdate();toast(bad);return}S.drafts.push({id:'D'+S.nextD++,st:'draft',pr:sf.pr,kg,day:sf.day,exp:sf.day+'T'+sf.exp,ask:norm(sf.ask)?+norm(sf.ask):null,notes:sf.notes,own:owner(),act:S.user,gp:S.gp,key:newKey()});toast(L('Draft saved on this device. It is not public.','मसुदा या उपकरणावर जतन. तो सार्वजनिक नाही.'));save()},
  publish:(v,el)=>publish(el),
  replay:async()=>{if(S.lastPub)S.lastPub.id=(await send('/listings',S.lastPub.body,{key:S.lastPub.key})).data.id;toast(L(`Same idempotency key: original receipt ${S.lastPub?S.lastPub.id:''} returned, no second lot.`,`तीच की: मूळ पावती ${S.lastPub?S.lastPub.id:''} परत, दुसरा लॉट नाही.`))},
  lotf:v=>{S.lotf=v;render(false)},more:v=>{opened[v]=!opened[v];render(false)},
  editLot:v=>{const l=S.lots.find(x=>x.id===v),sold=l.total-l.open;show(`<h2 id="mt">${t('Edit')} ${l.id}</h2><p class="muted">${L('You can raise or lower the total, but not below what is already sold. Changing crop, village or day needs a new listing.','एकूण वाढवू किंवा कमी करू शकता, पण विकलेल्यापेक्षा कमी नाही. पीक, गाव किंवा दिवस बदलायचा असल्यास नवीन नोंद करा.')}</p><label class="f" for="el_q">${L('Total','एकूण')} (${t('q')})<input class="inp num" id="el_q" inputmode="decimal" value="${l.total/100}"></label><div class="err" id="elE"></div><div class="row" style="margin-top:12px"><button class="btn" data-a="saveLot" data-v="${v}">${t('Confirm')}</button><button class="btn alt" data-a="close">${t('Cancel')}</button></div>`)},
- saveLot:async v=>{const l=S.lots.find(x=>x.id===v),n=norm($('#el_q').value),sold=l.total-l.open;if(!/^\d+(\.\d{1,4})?$/.test(n)||+n*100<=sold||+n<=0){$('#elE').textContent=L('Enter a positive total above the sold amount.','विकलेल्यापेक्षा जास्त धन एकूण भरा.');return}await patch('/listings/'+v,{action:'resize',quantity:n,unit:'q'},{ver:l.ver});await sync();hide();render(false)},
- wdLot:v=>{const l=S.lots.find(x=>x.id===v),b=bal(l.gp,l.pr,l.day);show(`<h2 id="mt">${t('Withdraw')} ${l.id}?</h2><p>${qq(l.open)} ${pn(l.pr)} ${L('will leave the village board.','गावाच्या फलकावरून निघेल.')}</p><div class="banner warn">${t('Supply')} ${nf(b.s)} → ${nf(b.s-l.open/100)} ${t('q')}</div><label class="f" for="wd_r">${t('Reason')}<input class="inp" id="wd_r" value="${L('Keeping for storage','साठवणुकीसाठी ठेवत आहे')}"></label><div class="row" style="margin-top:12px"><button class="btn bad" data-a="wdOk" data-v="${v}">${t('Withdraw')}</button><button class="btn alt" data-a="close">${t('Cancel')}</button></div>`)},
- wdOk:async v=>{const l=S.lots.find(x=>x.id===v);await patch('/listings/'+v,{action:'withdraw',reason:$('#wd_r').value||'—'},{ver:l.ver});await sync();hide();toast(L('Lot withdrawn. Linked quotes were closed and both parties alerted.','लॉट मागे घेतला. संबंधित दर बंद व दोघांना सूचना.'));render(false)},
+ saveLot:async v=>{const l=S.lots.find(x=>x.id===v),n=norm($('#el_q').value),sold=l.total-l.open;if(!/^\d+(\.\d{1,4})?$/.test(n)||kgOf(n)<=sold||+n<=0){$('#elE').textContent=L('Enter a positive total above the sold amount.','विकलेल्यापेक्षा जास्त धन एकूण भरा.');return}await patch('/listings/'+v,{action:'resize',quantity:n,unit:'q'},{ver:l.ver});await sync();hide();render(false)},
+ wdLot:v=>{const l=S.lots.find(x=>x.id===v),b=bal(l.gp,l.pr,l.day);show(`<h2 id="mt">${t('Withdraw')} ${l.id}?</h2><p>${qq(l.open)} ${pn(l.pr)} ${L('will leave the village board.','गावाच्या फलकावरून निघेल.')}</p><div class="banner warn">${t('Supply')} ${nf(b.s)} → ${nf(b.s-l.open/100)} ${t('q')}</div><label class="f" for="wd_r">${t('Reason')}<input class="inp" id="wd_r" maxlength="200" value="${L('Keeping for storage','साठवणुकीसाठी ठेवत आहे')}"></label><div class="row" style="margin-top:12px"><button class="btn bad" data-a="wdOk" data-v="${v}">${t('Withdraw')}</button><button class="btn alt" data-a="close">${t('Cancel')}</button></div>`)},
+ wdOk:async v=>{const l=S.lots.find(x=>x.id===v);await patch('/listings/'+v,{action:'withdraw',reason:$('#wd_r').value.trim()||'—'},{ver:l.ver});await sync();hide();toast(L('Lot withdrawn. Linked quotes were closed and both parties alerted.','लॉट मागे घेतला. संबंधित दर बंद व दोघांना सूचना.'));render(false)},
  cmpLot:v=>{const q=S.quotes.find(x=>x.lot===v&&x.st==='open');S.cmp=q&&q.id},
  newReq:()=>{reqKey=newKey();const u=USERS[S.user];show(`<h2 id="mt">${L('New request','नवीन मागणी')}</h2><form id="rF" class="fgrid" novalidate><label class="f" for="r_g">${t('Village')}<select class="inp" id="r_g">${u.gps.map(g=>`<option value="${g}">${t(GPS[g])}</option>`).join('')}</select></label><label class="f" for="r_p">${t('Crop')}<select class="inp" id="r_p">${CROPS.map(k=>`<option value="${k}">${pn(k)} · A</option>`).join('')}</select></label><label class="f" for="r_q">${t('Quantity')} (${t('q')})<input class="inp num" id="r_q" inputmode="decimal" value="10"></label><label class="f" for="r_t">${L('Target rate (optional)','लक्ष्य दर (ऐच्छिक)')}<input class="inp num" id="r_t" inputmode="decimal"></label><div class="err" id="rE"></div><div class="row"><button class="btn dem" type="submit">${L('Post demand','मागणी टाका')}</button><button class="btn alt" type="button" data-a="close">${t('Cancel')}</button></div></form>`)},
  closeReq:v=>{const r=S.reqs.find(x=>x.id===v),n=S.quotes.filter(x=>x.req===v&&x.st==='open'&&x.exp>NOW).length;
@@ -640,9 +645,9 @@ document.addEventListener('input',e=>{const el=e.target;
 document.addEventListener('submit',e=>{e.preventDefault();const f=e.target;run('form|'+f.id,()=>submit(f))});
 async function submit(f){
  if(f.id==='otpF'){const who=sg.u,c=norm($('#otp').value),acceptTerms=$('#terms').checked;
-  try{const ch=await sg.ch;await send('/auth/verify',{challengeId:ch.data.challengeId,code:/^\d{4,8}$/.test(c)?c:'0000',acceptTerms})}
+  try{const ch=await sg.ch;await sendFresh('/auth/verify',{challengeId:ch.data.challengeId,code:/^\d{4,8}$/.test(c)?c:'0000',acceptTerms})}
   catch(e){const wrong=e.code==='WRONG_CODE';sg.err=wrong?L('That code did not match. You are still signed out.','कोड जुळला नाही. तुम्ही अजून साइन आउट आहात.'):e.code==='TERMS_REQUIRED'?L('Please accept the terms to continue.','पुढे जाण्यासाठी अटी स्वीकारा.'):errText(e);
-   if(!e.status)sg.ch=send('/auth/challenges',{user:who}),sg.ch.catch(()=>{});render(false);if(wrong)$('#otp').focus();return}
+   if(!e.status)sg.ch=sendFresh('/auth/challenges',{user:who}),sg.ch.catch(()=>{});render(false);if(wrong)$('#otp').focus();return}
   await sync();S.cmp=null;if(USERS[who].gps.length===1)S.gp=USERS[who].gps[0];sg={u:null,step:1,err:''};
   const ret=S.ret&&allowed(S.ret)?S.ret:MAIN[S.role];S.ret=null;toast(L(`Signed in as ${un(S.user)}`,`${un(S.user)} म्हणून साइन इन`));location.hash=ret;render();return}
  if(f.id==='sellF'){reviewSell();return}
@@ -654,7 +659,9 @@ async function submit(f){
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#mod').hidden)hide()});
 $('#mod').addEventListener('click',e=>{if(e.target.id==='mod')hide()});
 addEventListener('hashchange',async()=>{if(!ready)return;hide();if(!S.offline&&Date.now()-lastSync>1000){try{await sync()}catch(e){}}render()});
+/* a remembered crop or village that is no longer in the catalogue would stop every screen from drawing */
+function checkSaved(){const u=defaults();if(!CROPS.includes(S.crop))S.crop=u.crop;if(!CROPS.includes(S.bcrop))S.bcrop=u.bcrop;if(!GPS[S.gp])S.gp=u.gp;S.drafts=S.drafts.filter(d=>d&&PR[d.pr]&&GPS[d.gp])}
 /* The API can take a few seconds longer to start than the page, so keep trying until it answers. */
 let ready=false;
-(async()=>{for(;;){try{await Promise.all([loadPrices(),sync()]);break}catch(e){await new Promise(r=>setTimeout(r,1200))}}ready=true;render()})();
+(async()=>{for(let n=1;;n++){try{await Promise.all([loadPrices(),sync()]);checkSaved();break}catch(e){if(n>2)$('#main').textContent=L('Could not reach the server. Trying again…','सर्व्हरशी संपर्क झाला नाही. पुन्हा प्रयत्न करत आहे…');await new Promise(r=>setTimeout(r,1200))}}ready=true;render()})();
 }
