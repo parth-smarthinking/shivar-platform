@@ -3,13 +3,14 @@ import { execSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 
 const root = path.resolve(import.meta.dirname, '../..');
 const dir = mkdtempSync(path.join(tmpdir(), 'village-markets-'));
 const file = path.join(dir, 'seed.db');
 execSync('npx prisma migrate deploy && npx prisma db seed', { cwd: path.join(root, 'api'), env: { ...process.env, DATABASE_URL: 'file:' + file }, stdio: 'ignore' });
-const { CROP_ROWS, MARKET_ROWS, VILLAGE_ROWS } = await import(path.join(root, 'api/src/common/catalogue.ts'));
+const { CROP_ROWS, MARKET_ROWS, VILLAGE_ROWS } = await import(pathToFileURL(path.join(root, 'api/src/common/catalogue.ts')).href);
 const db = new DatabaseSync(file);
 const all = (q) => db.prepare(q).all();
 const ist = (s) => new Date(Date.parse(s) + 330 * 60000).toISOString().slice(0, 16);

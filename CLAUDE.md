@@ -91,6 +91,7 @@ Nothing here has been started.
 
 Newest first.
 
+- 28 Dec 2026: the APK now builds, on Windows too: `npm run apk` failed there on file paths and shell-only commands, so the steps moved to `apps/mobile/scripts/build.mjs`. Every role was tested on the screens packed in the APK, in a phone-size browser. Not yet installed on a real phone. The app no longer freezes at start on incomplete saved data.
 - 28 Dec 2026: frontend break test in a real browser (all roles, screens, both languages, phone width). Fixed: Reset demo took 15 to 30 s and now takes about 4 s with a message (the seed inserts in small batches, same data); full lots such as 1.1 q were refused when quoting or selling (compare with `kgOf()`, never `q*100`); the sale form opened with 5 q even on smaller quotes; signing in stayed stuck after another tab changed user; bad saved settings froze the page on "Loading demo"; blank or past expiry times and invalid drafts were accepted; a blank withdraw reason failed; negative seller costs counted as income; no message when the server is down at start.
 - 28 Dec 2026: closing a buyer request, withdrawing a quote and declining a quote now ask "Are you sure?" first. Closing a request also says how many linked quotes will close with it. Reuse `ask()` in `portal.js` for other confirmations.
 - 28 Dec 2026: GP desk shows "Waiting for another operator" instead of Approve and Reject on applications the signed-in operator submitted. The rule itself is unchanged.
