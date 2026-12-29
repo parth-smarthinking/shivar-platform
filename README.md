@@ -47,13 +47,15 @@ Go to **Sign in**, pick an identity, type `123456` and tick the terms box.
 
 | Code | Who | Role | Try this |
 | --- | --- | --- | --- |
-| F01 | Sunita Pawar | Farmer, Pimpali | List 12 q red onion. Balance goes 18 → 30 q against 42 q. Then Offers → Compare → Record sale 5 q = ₹11,500 |
-| B01 | Shree Ganesh Traders | Buyer | Buy → the new onion lot → Send quote ₹2,300/q, 12 q, farm pickup, 16:00 against R01 |
+| F01 | Sunita Pawar | Farmer, Pimpali | List 12 q red onion. Balance goes 18 → 30 q against 42 q. Then Offers → Compare → Record sale, change the quantity to 5 q = ₹11,500 |
+| B01 | Shree Ganesh Traders | Buyer | Buy → the new onion lot → Send quote, choose request R01, then set ₹2,300/q, 12 q, farm pickup, 16:00 |
 | B02 | Baramati Fresh Co. | Buyer | Cannot see B01's quote. R02 stays 18 q |
 | O01 | Rahul Kadam | GP operator, Pimpali | GP desk: KPIs, CSV/JSON export, approve buyer, hide flagged lot, assist a farmer |
 | A01 | Meera Joshi | Project admin | Admin: delay/restore feeds, import a bad row (quarantined), replay (no duplicate), grant roles, audit |
 
 The BRD §22 starting board: Pimpali onion 18 q supply vs 42 q demand, tomato 20/20, maize 30/22. Dorlewadi onion 25/20, tomato 14/18, maize 16/25.
+
+For a step-by-step tour as every user, see [docs/walkthrough.md](docs/walkthrough.md).
 
 ## Business rules implemented on the server
 
