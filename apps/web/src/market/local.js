@@ -91,7 +91,9 @@ function state() {
   const p = signedIn(), u = by('users', p.id), own = { ...base, user: p.id, role: p.role, village: p.gp, consent: { notice: u.notice, assist: u.assist } };
   if (p.role === 'farmer') {
     const mine = db.lots.filter((l) => l.own === p.id), ids = new Set(mine.map((l) => l.id)), qs = db.quotes.filter((q) => ids.has(q.lot));
-    return { ...own, lots: mine.map((l) => lotOut(l, true)), quotes: qs.map(quoteOut), people: [...new Set(qs.map((q) => q.by))].map((id) => { const u = by('users', id); return { id, en: u.en, mr: u.mr }; }), reqs: [...new Set(qs.map((q) => q.req))].map((id) => ({ id, open: by('reqs', id).open / 100 })), sales: db.sales.filter((s) => ids.has(quotes.get(s.o).lot)).map((s) => saleOut(s, lots, quotes)) };
+    return { ...own, lots: mine.map((l) => lotOut(l, true)), quotes: qs.map(quoteOut), people: [...new Set(qs.map((q) => q.by))].map((id) => { const u = by('users', id); return { id, en: u.en, mr: u.mr }; }), reqs: [...new Set(qs.map((q) => q.req))].map((id) => ({ id, open: by('reqs', id).open / 100 })), sales: db.sales.filter((s) => ids.has(quotes.get(s.o).lot)).map((s) => saleOut(s, lots, quotes)),
+      // No buyer, target price or request code, same as the API.
+      wanted: db.reqs.filter((r) => live(r) && r.open > 0).sort((a, b) => b.id.slice(1) - a.id.slice(1)).map((r) => ({ gp: r.gp, pr: r.pr, day: r.day, open: r.open / 100, exp: r.exp })) };
   }
   if (p.role === 'buyer') {
     const qs = db.quotes.filter((q) => q.by === p.id), linked = new Set(qs.map((q) => q.lot));

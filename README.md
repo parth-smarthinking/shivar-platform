@@ -62,6 +62,7 @@ For a step-by-step tour as every user, see [docs/walkthrough.md](docs/walkthroug
 - **Prices (PR-01–03):** matched on crop, grade and day; incompatible rows drop out of comparison with a reason; feed freshness and last-checked time shown separately from the trade date.
 - **Balance (BA-01):** sums open, visible, unexpired lots and requests only. Drafts, withdrawn, hidden and expired entries never count.
 - **Listings (LS-01–03):** q or kg in Latin or Devanagari digits, stored as integer hundredths of a kg; 500 q limit; no phone numbers in notes; withdraw with reason; If-Match versioning.
+- **Buyer requests for farmers:** farmers see open requests with crop, village, day, open quantity and expiry only. The buyer, target price and request code are never sent.
 - **Quotes (OF-01):** only for your own request with the same GP, crop and day; within both open quantities and expiries; one open quote per buyer and lot, revisions supersede.
 - **Compare (OF-02):** equal quantities, ranking only when every cost is entered; BRD numbers ₹25,800 / ₹26,520 / ₹27,600, pickup leads by ₹1,080.
 - **Sales (DB-04):** one transaction with optimistic locks on lot and request, closes the used quote, invalidates quotes that no longer fit, audit event; replay with the same key returns the same receipt; a second sale on the quote is refused.

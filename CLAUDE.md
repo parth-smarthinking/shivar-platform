@@ -64,6 +64,7 @@ Build: `cd apps/mobile && npm install && npm run apk`. Needs JDK 21 and the Andr
 - In CSS write `-webkit-backdrop-filter` before `backdrop-filter`. The build keeps only the last of the pair, and the wrong order silently removes the blur behind the top bar and dialogs.
 - Visitors must never receive private records. The public balance card hides average asking and sale prices when there are too few records.
 - Buyers never receive the farmer behind a lot, or another buyer's quotes.
+- Farmers see open buyer requests (`wanted` in `/portal/state`) without the buyer, the target price or the request code. The code is left out on purpose: a farmer with a quote could match it to the buyer. Keep it that way in `local.js` too.
 - The demo clock is fixed at 15 Dec 2026, 10:00 IST, in both `portal.js` (`NOW`, `TODAY`) and `apps/api/.env` (`DEMO_NOW`).
 - BRD figures must hold after a reset: Pimpali red onion is 18 q supply and 42 q demand today. `npm run smoke` checks this.
 - Running the API against a copy of the database on another port avoids resetting data someone is using.
@@ -85,13 +86,14 @@ Nothing here has been started.
 - Have someone local confirm these villages and their crops, which were not verified online: Baripada, Narayangaon, Narsobawadi, Shirpur Jain, Dhapewada, Dabhadi, Adyal, Mendha (Lekha), Khandale
 - BRD flows with no screen yet: farmer sign-up, buyer application form, farmer request to correct a sale, report filters and file download, revoking a role, editing the crop and market mapping, links that keep the chosen filters
 - Real services: SMS provider, APMC feed, photo storage and scanning, notifications
-- Ideas waiting for the project owner: farmers see open buyer requests without the buyer's name; a farmer accepts a quote before recording the sale
+- Idea waiting for the project owner: a farmer accepts a quote before recording the sale
 - Launch: hosting, PostgreSQL, backups, stronger staff login, security, load and accessibility testing
 
 ## Change log
 
 Newest first.
 
+- 29 Dec 2026: farmers see "Buyers are looking for" on List produce: open buyer requests from all villages, own village first, with village and crop filters. **List this produce** fills in crop and day, and appears only for the farmer's own village. New `wanted` list in `/portal/state` for farmers only, same in `local.js`. Six new checks in `scripts/api-test.mjs`.
 - 29 Dec 2026: videos and subtitle files (`*.mp4`, `*.mov`, `*.webm`, `*.srt`, `*.vtt`) are git-ignored. The Marathi walkthrough video is kept only on the owner's computer, in `docs/`.
 - 29 Dec 2026: easier workflow, same look and same server rules. Offers is in the phone menu with a count; farmers see a "quotes are waiting" bar and Listed, Quote received, Sold on each lot; a sale opens with the full quoted quantity; Send quote works on every lot and adds the buyer's request when there is none (`sendQuote` posts `/requests`, then `/offers`); open lots can be filtered by village and crop, and the rate starts at the asking or market price; GP desk has "To do today" and asks before rejecting a buyer or hiding a lot; a "How it works" card per role; plainer wording. Added `docs/walkthrough.md`.
 - 28 Dec 2026: the APK now builds, on Windows too: `npm run apk` failed there on file paths and shell-only commands, so the steps moved to `apps/mobile/scripts/build.mjs`. Every role was tested on the screens packed in the APK, in a phone-size browser. Not yet installed on a real phone. The app no longer freezes at start on incomplete saved data.

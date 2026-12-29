@@ -100,10 +100,14 @@ export class PortalController {
   private async farmer(p: Principal) {
     const db = this.prisma.db;
     const lots = await db.listing.findMany({ where: { farmerId: p.userId }, orderBy: { code: 'asc' } });
-    const [offers, users, sales] = await Promise.all([
+    const [offers, users, sales, demand] = await Promise.all([
       db.offer.findMany({ where: { listingId: { in: lots.map((l) => l.id) } }, include: { listing: true, request: true }, orderBy: { createdAt: 'asc' } }),
       db.user.findMany({ where: { OR: [{ id: p.userId }, { memberships: { some: { role: { in: ['buyer', 'gp'] } } } }] }, select: { id: true, code: true, nameEn: true, nameMr: true } }),
       db.sale.findMany({ where: { farmerId: p.userId }, include: { offer: { include: { listing: true } }, reversal: true }, orderBy: { code: 'asc' } }),
+      db.demandRequest.findMany({
+        where: { status: 'open', expiresAt: { gt: NOW() }, openCkg: { gt: 0 } },
+        select: { code: true, villageCode: true, productCode: true, day: true, openCkg: true, expiresAt: true },
+      }),
     ]);
     const code = new Map(users.map((u) => [u.id, u.code]));
     return {
@@ -113,6 +117,10 @@ export class PortalController {
       // Only what is left on a request linked to a quote this farmer received: it caps the quantity of a sale.
       reqs: [...new Map(offers.map((o) => [o.request.code, { id: o.request.code, open: o.request.openCkg / 100 }])).values()],
       sales: sales.map((s) => ({ id: s.code, q: s.offer.code, lot: s.offer.listing.code, gp: s.offer.listing.villageCode, pr: s.offer.listing.productCode, day: s.offer.listing.day, kg: s.qtyCkg / 100, rate: num(s.ratePaise), rev: !!s.reversal })),
+      // What buyers are looking for, newest first. No buyer, target price or request code: a code could be matched to the buyer of a quote.
+      wanted: demand
+        .sort((a, b) => Number(b.code.slice(1)) - Number(a.code.slice(1)))
+        .map((r) => ({ gp: r.villageCode, pr: r.productCode, day: r.day, open: r.openCkg / 100, exp: local(r.expiresAt) })),
     };
   }
 
