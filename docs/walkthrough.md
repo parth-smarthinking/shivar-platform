@@ -15,7 +15,7 @@ The first time you sign in as each user, a short **How it works** card appears. 
 ## 1. Farmer lists produce (F01, Sunita Pawar)
 
 1. After sign-in, a green bar says how many quotes are waiting. Skip it for now.
-2. In **List produce**, choose **Tomato**, quantity **10**, day **Today**.
+2. In **List produce**, press **What buyers want ↓** to see what buyers are looking for. Your own village comes first. **List this produce** fills in the crop and day for you. For this guide, choose **Tomato**, quantity **10**, day **Today**.
 3. Press **Review and continue**, check the details, then **Publish**.
 4. Note the lot number, for example L1132.
 5. Close the box and press **My listings**. The lot shows **Listed → Quote received → Sold**, with only Listed marked.
@@ -60,5 +60,6 @@ An operator cannot decide an application they submitted. Another operator (O01) 
 - A quote is only an offer. It does not reserve the produce.
 - The app does not handle payment, delivery or SMS.
 - Buyers never see the farmer's name, and never see another buyer's quote.
+- Farmers see what buyers are looking for, but not who is asking or their target price.
 - People, quantities and prices are samples. The demo date is always 15 December 2026.
 - On the phone app, each phone keeps its own data.

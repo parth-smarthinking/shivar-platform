@@ -91,7 +91,7 @@ const mkFor=c=>MKS.filter(m=>BASE[c]&&BASE[c][m]);
 const refMk=(c,gp)=>homeFirst(mkFor(c),gp)[0];
 /* ---------- what this device remembers; everything else is server data ---------- */
 const defaults=()=>({lang:'mr',gp:'PIM',crop:'ON',grade:'A',date:TODAY,range:7,tbl:0,bday:TODAY,bcrop:'ON',offline:false,lotf:'all',drafts:[],nextD:1,costs:{},tm:[],consent:{notice:true,assist:true},ret:null,just:0,prev:{},cmp:null,lastPub:null,lastSale:null,guide:{}});
-const LISTS=['lots','reqs','quotes','sales','apps','flags','batches','quar','grants','audit'];
+const LISTS=['lots','reqs','quotes','sales','apps','flags','batches','quar','grants','audit','wanted'];
 const blank=()=>Object.assign({user:null,role:'visitor',assist:null,bal:{},act:{},feeds:{},cov:{n:null,d:null},buyers:0},Object.fromEntries(LISTS.map(k=>[k,[]])));
 const KEEP=Object.keys(defaults());
 const fill=o=>{const u=defaults();for(const k of KEEP)if(o&&o[k]!==undefined&&(u[k]===null||(o[k]!==null&&typeof o[k]===typeof u[k]&&Array.isArray(o[k])===Array.isArray(u[k]))))u[k]=o[k];return Object.assign(u,blank())};
@@ -168,7 +168,7 @@ function bnav(r){return BNAV[S.role].map(x=>`<a href="#${x}" class="${x===r?'act
 
 /* ---------- "How it works": one short guide per role, closed with "Got it" and reopened from Account ---------- */
 const GUIDE={
- farmer:()=>[[L('List your produce','तुमचा माल नोंदवा'),L('Fill in crop, quantity and day, then publish.','पीक, प्रमाण व दिवस भरा आणि प्रकाशित करा.')],
+ farmer:()=>[[L('List your produce','तुमचा माल नोंदवा'),L('See what buyers are looking for. Fill in crop, quantity and day, then publish.','खरेदीदारांना काय हवे ते पहा. पीक, प्रमाण व दिवस भरा आणि प्रकाशित करा.')],
   [L('Buyers send a rate','खरेदीदार दर पाठवतात'),L('Each rate appears in Offers.','प्रत्येक दर “ऑफर” मध्ये दिसतो.')],
   [L('Agree the deal','व्यवहार ठरवा'),L('Compare the rates and settle directly with the buyer.','दरांची तुलना करा आणि थेट खरेदीदाराशी ठरवा.')],
   [L('Record the sale','विक्री नोंदवा'),L('After the goods are sold, press Record sale.','माल विकल्यानंतर “विक्री नोंदवा” दाबा.')]],
@@ -372,8 +372,8 @@ function sellCheck(){const e={};const raw=norm(sf.qty);
  const kg=e.qty?0:Math.round((sf.unit==='q'?+raw*100:+raw)*100)/100;return{e,kg}}
 function V_sell(){
  const {e,kg}=sellCheck(),b=bal(S.gp,sf.pr,sf.day),rM=mkFor(sf.pr).filter(m=>ref(sf.pr,m)).sort((a,b)=>(b===home())-(a===home())||ref(sf.pr,b)-ref(sf.pr,a)).slice(0,3);
- return `<div class="hero"><div><span class="kicker">${t('List produce')} · ${t(GPS[S.gp])}</span><h1>${L('Put your harvest on the village board','तुमचा माल गावाच्या फलकावर टाका')}</h1><p>${L('Check the crop, unit, source and date before you publish. Your phone number and address are never shown.','प्रकाशित करण्यापूर्वी पीक, एकक, स्रोत व दिनांक तपासा. तुमचा फोन नंबर व पत्ता कधीही दाखवला जात नाही.')}</p></div>${S.role==='farmer'?`<a class="btn alt" href="#my-lots">${t('My listings')} →</a>`:''}</div>
- <div class="grid g75"><form class="card" id="sellF" novalidate><div class="fgrid">
+ return `<div class="hero"><div><span class="kicker">${t('List produce')} · ${t(GPS[S.gp])}</span><h1>${L('Put your harvest on the village board','तुमचा माल गावाच्या फलकावर टाका')}</h1><p>${L('Check the crop, unit, source and date before you publish. Your phone number and address are never shown.','प्रकाशित करण्यापूर्वी पीक, एकक, स्रोत व दिनांक तपासा. तुमचा फोन नंबर व पत्ता कधीही दाखवला जात नाही.')}</p></div>${S.role==='farmer'?`<div class="row"><button class="btn" data-a="jump" data-v="wantH">${L('What buyers want','खरेदीदारांना काय हवे')} ↓</button><a class="btn alt" href="#my-lots">${t('My listings')} →</a></div>`:''}</div>
+ <div class="grid g75"><form class="card jt" id="sellF" novalidate><div class="fgrid">
   <label class="f" for="s_pr">${t('Crop')} · ${t('Grade')} A<select class="inp" id="s_pr" data-s="pr">${CROPS.map(k=>`<option value="${k}" ${sf.pr===k?'selected':''}>${pn(k)} · ${t('Grade')} A</option>`).join('')}</select></label>
   <div class="f"><label for="s_qty">${t('Quantity')}</label><div class="uq"><input class="inp num" id="s_qty" data-s="qty" inputmode="decimal" value="${esc(sf.qty)}" aria-invalid="${!!e.qty}" aria-describedby="e_qty"><select class="inp" data-s="unit" aria-label="${t('Unit')}"><option value="q" ${sf.unit==='q'?'selected':''}>${t('q')}</option><option value="kg" ${sf.unit==='kg'?'selected':''}>${t('kg')}</option></select></div><div class="err" id="e_qty">${e.qty||''}</div><div class="small muted" id="conv">${kg?`= ${nf(kg)} ${t('kg')} · ${qq(kg)}`:''}</div></div>
   <label class="f" for="s_day">${t('Available day')}<select class="inp" id="s_day" data-s="day"><option value="${TODAY}" ${sf.day===TODAY?'selected':''}>${t('Today')} · ${dl(TODAY)}</option><option value="${addD(TODAY,1)}" ${sf.day!==TODAY?'selected':''}>${t('Tomorrow')} · ${dl(addD(TODAY,1))}</option></select></label>
@@ -387,7 +387,21 @@ function V_sell(){
  <aside class="grid" style="align-content:start">
   <section class="card"><span class="muted small">${t('Reference price')} · ${dl(TODAY)}</span><div class="row" style="gap:22px;margin-top:8px">${rM.map(m=>[m,ref(sf.pr,m)]).map(([m,v])=>`<div><div class="mid num">${rs(v)}</div><div class="small muted">${t(MK[m])} · ${t(fresh(m))}</div></div>`).join('')}</div><p class="small muted">${t('Reference only. A rate carries no guarantee of sale.')}</p></section>
   <section class="card" id="impact">${impact(kg,b)}</section>
- </aside></div>`;}
+ </aside></div>${S.role==='farmer'?wantedList():''}`;}
+/* Open buyer requests, own village first. The server sends no buyer name, target price or request number. */
+let wf={g:'',c:''};
+const canList=r=>USERS[S.user].gps.includes(r.gp)&&(r.day===TODAY||r.day===addD(TODAY,1));
+function wantedList(){const mine=r=>USERS[S.user].gps.includes(r.gp),all=S.wanted.filter(r=>r.exp>NOW).sort((a,b)=>mine(b)-mine(a)),n=all.filter(mine).length;
+ const gs=Object.keys(GPS).filter(g=>all.some(r=>r.gp===g)),cs=CROPS.filter(c=>all.some(r=>r.pr===c));
+ if(!gs.includes(wf.g))wf.g='';if(!cs.includes(wf.c))wf.c='';
+ const shown=all.filter(r=>(!wf.g||r.gp===wf.g)&&(!wf.c||r.pr===wf.c));
+ return `<h2 id="wantH" class="jt" style="margin:30px 0 6px">${L('Buyers are looking for','खरेदीदारांना हवा असलेला माल')}</h2>
+ <p class="muted" style="margin:0 0 14px">${L(`${n} open ${n===1?'request':'requests'} in your village, ${all.length-n} in other villages. You can list produce only in your own village. Buyer names are not shown.`,`तुमच्या गावात ${dig(n)} उघड्या मागण्या, इतर गावांत ${dig(all.length-n)}. तुम्ही फक्त तुमच्या गावात माल नोंदवू शकता. खरेदीदारांची नावे दाखवली जात नाहीत.`)}</p>
+ <div class="fgrid lotf"><label class="f" for="wfG">${t('Village')}<select class="inp" id="wfG" data-c="wfg"><option value="">${L('All villages','सर्व गावे')}</option>${gs.map(g=>`<option value="${g}" ${wf.g===g?'selected':''}>${t(GPS[g])}</option>`).join('')}</select></label>
+ <label class="f" for="wfC">${t('Crop')}<select class="inp" id="wfC" data-c="wfc"><option value="">${L('All crops','सर्व पिके')}</option>${cs.map(c=>`<option value="${c}" ${wf.c===c?'selected':''}>${pn(c)}</option>`).join('')}</select></label></div>
+ ${shown.length?'':`<div class="empty"><b>${t('No matching records')}</b>${L('Choose another village or crop.','दुसरे गाव किंवा पीक निवडा.')}</div>`}
+ <div class="grid g3">${few(shown,'want',9).map(r=>`<article class="card lot" style="--c:${PR[r.pr].c}"><div class="top"><h3>${pn(r.pr)} · A</h3>${mine(r)?`<span class="pill open">${L('Your village','तुमचे गाव')}</span>`:''}</div><div class="mid num">${qq(r.open)}</div><div class="small muted">${t(GPS[r.gp])} · ${L('Buyer','खरेदीदार')} ✱✱✱ · ${dl(r.day)} · ${t('Expires')} ${tm(r.exp)}</div>
+  ${canList(r)?`<button class="btn sm" data-a="listThis" data-v="${r.gp}|${r.pr}|${r.day}">${L('List this produce','हा माल नोंदवा')}</button>`:''}</article>`).join('')}</div>${moreBtn('want',shown.length,9,['requests','मागण्या'])}`}
 function impact(kg,b){return `<span class="muted small">${L('What the village board will show','गावाच्या फलकावर काय दिसेल')}</span><h3 style="margin:6px 0 12px">${pn(sf.pr)} · ${t(GPS[S.gp])}</h3>
  <div class="row" style="gap:18px;align-items:flex-end"><div style="color:var(--sup)"><div class="small">${t('Supply')}</div><span class="mid num">${nf(b.s)}</span> → <span class="big num">${nf(b.s+kg/100)}</span> ${t('q')}</div><div style="color:var(--dem)"><div class="small">${t('Demand')}</div><span class="mid num">${nf(b.d)}</span> ${t('q')}</div></div>
  <p class="small" style="margin-top:10px">${L('Demand does not change when you list. Only a confirmed sale changes the sold volume.','तुम्ही नोंद केल्याने मागणी बदलत नाही. फक्त निश्चित विक्रीने विक्री प्रमाण बदलते.')}</p>`}
@@ -618,6 +632,7 @@ const applyTheme=v=>{if(v==='auto'){delete document.documentElement.dataset.them
 const A={
  go:v=>{location.hash=v},
  jump:v=>{const e=document.getElementById(v);e&&e.scrollIntoView({behavior:RM.matches?'auto':'smooth',block:'start'})},
+ listThis:v=>{const[gp,pr,day]=v.split('|');S.gp=gp;sf.pr=pr;sf.day=day;render(false);A.jump('sellF');const q=$('#s_qty');q.focus({preventScroll:true});q.select();toast(L(`${pn(pr)}, ${dl(day)} filled in. Enter your quantity.`,`${pn(pr)}, ${dl(day)} भरले. तुमचे प्रमाण लिहा.`))},
  guideOff:()=>{S.guide[S.role]=1;render(false)},guideOn:()=>{delete S.guide[S.role];save();location.hash=MAIN[S.role]},
  lang:()=>{S.lang=S.lang==='mr'?'en':'mr';render(false)},setLang:v=>{S.lang=v;render(false)},
  theme:()=>{const cur=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');applyTheme(cur==='dark'?'light':'dark');render(false)},
@@ -688,6 +703,7 @@ document.addEventListener('change',e=>{const el=e.target;
   const idle=(c,d)=>{const b=bal(S.gp,c,d);return !b.s&&!b.d};if(idle(S.crop,TODAY))S.crop=MAIN_CROP[S.gp];if(idle(S.bcrop,S.bday))S.bcrop=MAIN_CROP[S.gp];
   render(false);toast(L(`Showing ${t(GPS[S.gp])}. Figures refreshed for this village only.`,`${t(GPS[S.gp])} दाखवत आहे. फक्त या गावाची माहिती.`))}
  else if(el.dataset.c==='bfg'||el.dataset.c==='bfc'){bf[el.dataset.c==='bfg'?'g':'c']=el.value;opened.lots=false;render(false);const n=document.getElementById(el.id);n&&n.focus()}
+ else if(el.dataset.c==='wfg'||el.dataset.c==='wfc'){wf[el.dataset.c==='wfg'?'g':'c']=el.value;opened.want=false;render(false);const n=document.getElementById(el.id);n&&n.focus()}
  else if(el.dataset.c==='qreq')$('#qNew').hidden=el.value!=='new';
  else if(el.dataset.c==='date'){S.date=el.value;render(false)}
  else if(el.dataset.c==='crop'){S.crop=el.value;render(false)}
@@ -703,7 +719,7 @@ async function submit(f){
   try{const ch=await sg.ch;await sendFresh('/auth/verify',{challengeId:ch.data.challengeId,code:/^\d{4,8}$/.test(c)?c:'0000',acceptTerms})}
   catch(e){const wrong=e.code==='WRONG_CODE';sg.err=wrong?L('That code did not match. You are still signed out.','कोड जुळला नाही. तुम्ही अजून साइन आउट आहात.'):e.code==='TERMS_REQUIRED'?L('Please accept the terms to continue.','पुढे जाण्यासाठी अटी स्वीकारा.'):errText(e);
    if(!e.status)sg.ch=sendFresh('/auth/challenges',{user:who}),sg.ch.catch(()=>{});render(false);if(wrong)$('#otp').focus();return}
-  await sync();S.cmp=null;bf={g:'',c:''};if(USERS[who].gps.length===1)S.gp=USERS[who].gps[0];sg={u:null,step:1,err:''};
+  await sync();S.cmp=null;bf={g:'',c:''};wf={g:'',c:''};if(USERS[who].gps.length===1)S.gp=USERS[who].gps[0];sg={u:null,step:1,err:''};
   const ret=S.ret&&allowed(S.ret)?S.ret:MAIN[S.role];S.ret=null;toast(L(`Signed in as ${un(S.user)}`,`${un(S.user)} म्हणून साइन इन`));location.hash=ret;render();return}
  if(f.id==='sellF'){reviewSell();return}
  if(f.id==='qF'){await sendQuote($('#qSub').dataset.v);return}

@@ -45,6 +45,11 @@ ok((await A('PATCH','/admin/feeds/ZZZ',{status:'fresh'})).s===404,'unknown feed'
 {const g=(await A('GET','/admin/grants')).j.data.find(x=>x.user==='F02');await A('PATCH','/admin/grants/'+g.id,{state:'revoked',reason:'test run'});ok((await F2('GET','/me')).s===401,'revoked user is signed out')}
 // 9 privacy
 const v=(await raw('GET','/portal/state')).j.data;ok(!v.lots&&!v.quotes&&!v.reqs&&!v.audit&&!v.sales,'visitor gets no private lists');const b2=(await B2('GET','/portal/state')).j.data;ok(b2.lots.every(x=>!x.own&&!x.act),'buyer never sees the farmer');ok(b2.quotes.every(x=>x.by==='B02'),'buyer sees own quotes only');
+// farmers see open buyer requests, never who posted them
+{const W=async s=>(await s('GET','/portal/state')).j.data,f=await sess('F01');const f1=(await W(f)).wanted;ok(f1.length>0,'farmer sees open buyer requests');ok(f1.every(x=>Object.keys(x).sort().join()==='day,exp,gp,open,pr'),'request shows only crop, village, day, quantity, expiry',f1[0]);
+ok(!v.wanted&&!b2.wanted&&!(await W(O)).wanted&&!(await W(A)).wanted,'only farmers get the request list');
+const c=await B1('POST','/requests',{village:'PIM',product:'TO',day:'2026-12-15',quantity:'7.3',unit:'q',target:'1777'},{'idempotency-key':key()});const f2=(await W(f)).wanted;ok(c.s===201&&f2.length===f1.length+1&&f2[0].open===730&&f2[0].pr==='TO'&&f2[0].gp==='PIM','new request appears first',f2[0]);
+const own=(await W(B1)).reqs.find(x=>x.open===730);ok((await B1('PATCH','/requests/'+own.id,{action:'close'},{'if-match':String(own.ver)})).s===200,'buyer closes it');ok((await W(f)).wanted.length===f1.length,'closed request disappears')}
 // 10 public params
 for(const p of["/prices?crop=XX","/prices?days=999","/prices?date=abc","/prices?village=ZZ","/summary?village=ZZ","/summary?product=%27;DROP","/summary/board?village=ZZ","/summary?village[]=a","/nothing"]){const x=await raw('GET',p);ok(x.s<500,'no crash '+p,x.s+'')}
 for(const p of['/audit?limit=abc','/audit?cursor=abc','/audit?limit=-5','/gp/reports?date=zz&village=PIM']){const x=await A('GET',p);ok(x.s<500,'no crash '+p,x.s+'')}
