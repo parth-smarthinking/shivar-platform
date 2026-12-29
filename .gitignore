@@ -16,3 +16,9 @@ local.properties
 apps/web/public/demo.json
 apps/mobile/www/
 apps/mobile/android/app/src/main/assets/public/
+# Videos and their subtitle/narration text stay on this computer
+*.mp4
+*.mov
+*.webm
+*.srt
+*.vtt

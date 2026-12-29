@@ -10,7 +10,8 @@ const load = async () => {
   if (db) return;
   file = await (await fetch('/demo.json')).json();
   try { db = JSON.parse(localStorage.getItem(KEY)); } catch { db = null; }
-  if (!db?.lots) db = structuredClone(file.db);
+  // damaged data, or data saved by an older version of the app: start again from the demo data
+  if (!db || Object.keys(file.db).some((k) => db[k] === undefined)) db = structuredClone(file.db);
 };
 const save = () => localStorage.setItem(KEY, JSON.stringify(db));
 
